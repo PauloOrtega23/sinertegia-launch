@@ -3,9 +3,10 @@ import { redirect } from "next/navigation";
 
 const base = process.env.API_BASE_URL;
 export type User = { id: string; nombre: string; correo: string; roles: string[] };
-export type Project = { id:string; nombre:string; estado:string; cliente:{id:string;nombre:string};totalTareas:number;totalMiembros:number };
+export type Project = { id:string; nombre:string; estado:string; cliente:{id:string;nombre:string};responsable:{id:string;nombre:string}|null;totalTareas:number;totalMiembros:number };
 export type Task = { id:string; titulo:string; estado:string; prioridad:string; avancePorcentaje:number;
   fechaLimite:string|null; proyecto:{id:string;nombre:string} };
+export type Client = { id:string; nombre:string; correoContacto:string|null; telefono:string|null; activo:boolean };
 
 async function api<T>(path: string): Promise<T> {
   if (!base) throw new Error("Falta API_BASE_URL en apps/web/.env.local");
@@ -21,3 +22,5 @@ async function api<T>(path: string): Promise<T> {
 export const getMe = () => api<User>("/auth/me");
 export const getProjects = () => api<{data:Project[]}>("/projects");
 export const getTasks = () => api<{data:Task[]}>("/tasks/mine");
+export const getAllTasks = () => api<{data:Task[]}>("/tasks");
+export const getClients = () => api<{data:Client[]}>("/clients");

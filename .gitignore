@@ -16,6 +16,8 @@ apps/android/.gradle/
 # Variables de entorno adicionales
 .env.*
 !.env.example
+.env.docker
+*.tsbuildinfo
 
 # Archivos locales y secretos Android
 local.properties
@@ -31,3 +33,5 @@ coverage/
 
 # Archivos de despliegue generados
 .vercel/
+
+!.env.docker.example
