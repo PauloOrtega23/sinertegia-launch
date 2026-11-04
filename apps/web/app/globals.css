@@ -7,14 +7,14 @@ button { cursor:pointer; }
 .page { max-width:1100px; margin:0 auto; padding:32px 20px; }
 .shell { display:grid; grid-template-columns:220px 1fr; min-height:100vh; }
 .sidebar { background:#111a2a; border-right:1px solid #293348; padding:28px 22px; }
-.brand { font-weight:800; font-size:18px; letter-spacing:.2px; }
+.brand { font-weight:800; font-size:18px; letter-spacing:.2px; }.brand span{color:#8aabfa}
 .muted { color:#a5b1c4; }
-.nav { margin-top:34px; display:grid; gap:14px; color:#c0cad9; font-size:14px; }
-.active { color:#87b1ff; }
+.nav { margin-top:34px; display:grid; gap:5px; color:#c0cad9; font-size:14px; }.nav a{padding:9px 10px;border-radius:8px}.nav a:hover,.nav .active { color:#dce9ff;background:#1b2b48; }.small{font-size:12px}.logout{margin-top:26px}.linkButton{border:0;background:transparent;color:#a5b1c4;padding:8px 10px}.linkButton:hover{color:#fff}
 .content { padding:28px 38px; }
 .card { background:#121d2e; border:1px solid #293448; border-radius:15px; padding:22px; }
 .grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
 .stats { font-size:29px; font-weight:750; margin:8px 0 0; }
+.sectionHeader{display:flex;align-items:center;justify-content:space-between;gap:16px}.sectionHeader .btn{font-size:14px}
 .table { width:100%; border-collapse:collapse; margin-top:15px; }
 .table th, .table td { border-bottom:1px solid #2a3547; padding:13px 6px; text-align:left; font-size:14px; }
 .table th { color:#a5b1c4; font-weight:500; }
