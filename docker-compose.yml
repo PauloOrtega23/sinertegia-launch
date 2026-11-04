@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sinertegia
+      POSTGRES_PASSWORD: local_only_change_me
+      POSTGRES_DB: sinertegia
+    ports:
+      - '5432:5432'
+    volumes:
+      - sinertegia_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sinertegia -d sinertegia"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  sinertegia_data:

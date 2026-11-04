@@ -1,0 +1,424 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum RolCodigo {
+  ADMIN
+  INTEGRANTE
+}
+enum ProyectoEstado {
+  DRAFT
+  PLANNED
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+enum TareaEstado {
+  PENDING
+  IN_PROGRESS
+  BLOCKED
+  COMPLETED
+  CANCELLED
+}
+enum Prioridad {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+enum SolicitudEstado {
+  OPEN
+  IN_REVIEW
+  APPROVED
+  REJECTED
+  CLOSED
+}
+enum ArchivoEstado {
+  PENDING
+  READY
+  FAILED
+}
+enum RevisionEstado {
+  SUBMITTED
+  CHANGES_REQUESTED
+  APPROVED
+}
+enum AsistenciaEstado {
+  PENDING
+  CONFIRMED
+  DECLINED
+}
+enum AcuerdoEstado {
+  OPEN
+  COMPLETED
+  CANCELLED
+}
+enum IncidenciaEstado {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+model Cliente {
+  id              String    @id @default(uuid()) @db.Uuid
+  nombre          String    @db.VarChar(160)
+  correoContacto  String?   @map("correo_contacto") @db.VarChar(160)
+  telefono        String?   @db.VarChar(25)
+  activo          Boolean   @default(true)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  proyectos       Proyecto[]
+  @@map("cliente")
+}
+
+model Usuario {
+  id                String          @id @default(uuid()) @db.Uuid
+  nombre            String          @db.VarChar(120)
+  correo            String          @unique @db.VarChar(160)
+  passwordHash      String          @map("password_hash") @db.Text
+  activo            Boolean         @default(true)
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  roles             UsuarioRol[]
+  sesiones          Sesion[]
+  proyectosCreados  Proyecto[]      @relation("ProyectoCreadoPor")
+  proyectosMiembro  ProyectoMiembro[]
+  tareasCreadas     Tarea[]         @relation("TareaCreadaPor")
+  solicitudes       Solicitud[]
+  comentarios       Comentario[]
+  evidencias        Evidencia[]
+  archivos          Archivo[]
+  entregables       Entregable[]
+  versionesEnviadas EntregableVersion[] @relation("VersionEnviadaPor")
+  versionesRevisadas EntregableVersion[] @relation("VersionRevisadaPor")
+  eventosOrganizados Evento[]
+  asistencias       EventoAsistente[]
+  acuerdos          Acuerdo[]
+  incidenciasReportadas Incidencia[] @relation("IncidenciaReportada")
+  incidenciasAsignadas Incidencia[] @relation("IncidenciaAsignada")
+  notificaciones    Notificacion[] @relation("NotificacionDestinatario")
+  notificacionesGeneradas Notificacion[] @relation("NotificacionActor")
+  auditorias        AuditoriaEvento[]
+  @@map("usuario")
+}
+
+model Rol {
+  id       String @id @default(uuid()) @db.Uuid
+  codigo   RolCodigo @unique
+  nombre   String @db.VarChar(80)
+  usuarios UsuarioRol[]
+  @@map("rol")
+}
+
+model UsuarioRol {
+  usuarioId String @map("usuario_id") @db.Uuid
+  rolId     String @map("rol_id") @db.Uuid
+  usuario   Usuario @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  rol       Rol     @relation(fields: [rolId], references: [id], onDelete: Restrict)
+  @@id([usuarioId, rolId])
+  @@index([rolId])
+  @@map("usuario_rol")
+}
+
+model Sesion {
+  id               String    @id @default(uuid()) @db.Uuid
+  usuarioId        String    @map("usuario_id") @db.Uuid
+  refreshTokenHash String    @unique @map("refresh_token_hash") @db.Text
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(6)
+  lastUsedAt       DateTime? @map("last_used_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  usuario          Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  @@index([usuarioId, revokedAt])
+  @@map("sesion")
+}
+
+model Proyecto {
+  id                  String      @id @default(uuid()) @db.Uuid
+  clienteId           String      @map("cliente_id") @db.Uuid
+  responsableId       String?     @map("responsable_id") @db.Uuid
+  creadoPorId         String      @map("creado_por_id") @db.Uuid
+  nombre              String      @db.VarChar(160)
+  descripcion         String?     @db.Text
+  estado              ProyectoEstado @default(DRAFT)
+  fechaInicio         DateTime?   @map("fecha_inicio") @db.Date
+  fechaFinEstimada    DateTime?   @map("fecha_fin_estimada") @db.Date
+  createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  archivedAt          DateTime?   @map("archived_at") @db.Timestamptz(6)
+  cliente             Cliente     @relation(fields: [clienteId], references: [id], onDelete: Restrict)
+  creadoPor           Usuario     @relation("ProyectoCreadoPor", fields: [creadoPorId], references: [id], onDelete: Restrict)
+  miembros            ProyectoMiembro[] @relation("MiembrosProyecto")
+  responsableMiembro  ProyectoMiembro? @relation("ResponsablePrincipal", fields: [id, responsableId], references: [proyectoId, usuarioId], onDelete: NoAction, onUpdate: NoAction)
+  tareas              Tarea[]
+  solicitudes         Solicitud[]
+  entregables         Entregable[]
+  eventos             Evento[]
+  acuerdos            Acuerdo[]
+  incidencias         Incidencia[]
+  notificaciones      Notificacion[]
+  @@index([clienteId, estado])
+  @@index([creadoPorId])
+  @@map("proyecto")
+}
+
+model ProyectoMiembro {
+  proyectoId          String     @map("proyecto_id") @db.Uuid
+  usuarioId           String     @map("usuario_id") @db.Uuid
+  activo              Boolean    @default(true)
+  joinedAt            DateTime   @default(now()) @map("joined_at") @db.Timestamptz(6)
+  leftAt              DateTime?  @map("left_at") @db.Timestamptz(6)
+  proyecto            Proyecto   @relation("MiembrosProyecto", fields: [proyectoId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  usuario             Usuario    @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  coordina            Proyecto[] @relation("ResponsablePrincipal")
+  tareas              Tarea[]    @relation("TareaResponsable")
+  @@id([proyectoId, usuarioId])
+  @@index([usuarioId, activo])
+  @@map("proyecto_miembro")
+}
+
+model Solicitud {
+  id               String    @id @default(uuid()) @db.Uuid
+  proyectoId       String    @map("proyecto_id") @db.Uuid
+  registradoPorId  String    @map("registrado_por_id") @db.Uuid
+  titulo           String    @db.VarChar(160)
+  descripcion      String    @db.Text
+  estado           SolicitudEstado @default(OPEN)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  resolvedAt       DateTime? @map("resolved_at") @db.Timestamptz(6)
+  proyecto         Proyecto  @relation(fields: [proyectoId], references: [id], onDelete: Restrict)
+  registradoPor    Usuario   @relation(fields: [registradoPorId], references: [id], onDelete: Restrict)
+  notificaciones   Notificacion[]
+  @@index([proyectoId, estado])
+  @@map("solicitud")
+}
+
+model Tarea {
+  id               String      @id @default(uuid()) @db.Uuid
+  proyectoId       String      @map("proyecto_id") @db.Uuid
+  responsableId    String?     @map("responsable_id") @db.Uuid
+  creadoPorId      String      @map("creado_por_id") @db.Uuid
+  titulo           String      @db.VarChar(160)
+  descripcion      String?     @db.Text
+  prioridad        Prioridad   @default(MEDIUM)
+  estado           TareaEstado @default(PENDING)
+  avancePorcentaje Int         @default(0) @map("avance_porcentaje") @db.SmallInt
+  fechaLimite      DateTime?   @map("fecha_limite") @db.Date
+  completedAt      DateTime?   @map("completed_at") @db.Timestamptz(6)
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  proyecto         Proyecto    @relation(fields: [proyectoId], references: [id], onDelete: Restrict)
+  responsableMiembro ProyectoMiembro? @relation("TareaResponsable", fields: [proyectoId, responsableId], references: [proyectoId, usuarioId], onDelete: NoAction, onUpdate: NoAction)
+  creadoPor         Usuario    @relation("TareaCreadaPor", fields: [creadoPorId], references: [id], onDelete: Restrict)
+  comentarios       Comentario[]
+  evidencias        Evidencia[]
+  entregables       Entregable[]
+  incidencias       Incidencia[]
+  notificaciones    Notificacion[]
+  @@index([proyectoId, estado])
+  @@index([responsableId, estado, fechaLimite])
+  @@index([creadoPorId])
+  @@map("tarea")
+}
+
+model Comentario {
+  id         String   @id @default(uuid()) @db.Uuid
+  tareaId    String   @map("tarea_id") @db.Uuid
+  autorId    String   @map("autor_id") @db.Uuid
+  contenido  String   @db.Text
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(6)
+  tarea      Tarea    @relation(fields: [tareaId], references: [id], onDelete: Restrict)
+  autor     Usuario  @relation(fields: [autorId], references: [id], onDelete: Restrict)
+  @@index([tareaId, createdAt])
+  @@map("comentario")
+}
+
+model Archivo {
+  id              String       @id @default(uuid()) @db.Uuid
+  uploadedById    String       @map("uploaded_by_id") @db.Uuid
+  bucket          String       @db.VarChar(100)
+  storageKey      String       @map("storage_key") @db.Text
+  nombreOriginal  String       @map("nombre_original") @db.VarChar(255)
+  mimeType        String       @map("mime_type") @db.VarChar(120)
+  tamanoBytes     BigInt       @map("tamano_bytes")
+  estado          ArchivoEstado @default(PENDING)
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  uploadedBy      Usuario      @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  evidencias      Evidencia[]
+  versiones       EntregableVersion[]
+  @@unique([bucket, storageKey])
+  @@map("archivo")
+}
+
+model Evidencia {
+  id           String   @id @default(uuid()) @db.Uuid
+  tareaId      String   @map("tarea_id") @db.Uuid
+  archivoId    String   @map("archivo_id") @db.Uuid
+  autorId      String   @map("autor_id") @db.Uuid
+  descripcion  String?  @db.Text
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  tarea        Tarea    @relation(fields: [tareaId], references: [id], onDelete: Restrict)
+  archivo      Archivo  @relation(fields: [archivoId], references: [id], onDelete: Restrict)
+  autor        Usuario  @relation(fields: [autorId], references: [id], onDelete: Restrict)
+  @@index([tareaId, createdAt])
+  @@map("evidencia")
+}
+
+model Entregable {
+  id           String   @id @default(uuid()) @db.Uuid
+  proyectoId   String   @map("proyecto_id") @db.Uuid
+  tareaId      String?  @map("tarea_id") @db.Uuid
+  creadoPorId  String   @map("creado_por_id") @db.Uuid
+  nombre       String   @db.VarChar(160)
+  descripcion  String?  @db.Text
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  proyecto     Proyecto @relation(fields: [proyectoId], references: [id], onDelete: Restrict)
+  tarea        Tarea?   @relation(fields: [tareaId], references: [id], onDelete: Restrict)
+  creadoPor    Usuario  @relation(fields: [creadoPorId], references: [id], onDelete: Restrict)
+  versiones    EntregableVersion[]
+  notificaciones Notificacion[]
+  @@index([proyectoId])
+  @@index([tareaId])
+  @@map("entregable")
+}
+
+model EntregableVersion {
+  id                 String    @id @default(uuid()) @db.Uuid
+  entregableId       String    @map("entregable_id") @db.Uuid
+  numeroVersion      Int       @map("numero_version")
+  archivoId          String    @map("archivo_id") @db.Uuid
+  enviadoPorId       String    @map("enviado_por_id") @db.Uuid
+  estadoRevision     RevisionEstado @default(SUBMITTED) @map("estado_revision")
+  revisadoPorId      String?   @map("revisado_por_id") @db.Uuid
+  observacionesRevision String? @map("observaciones_revision") @db.Text
+  submittedAt        DateTime  @default(now()) @map("submitted_at") @db.Timestamptz(6)
+  reviewedAt         DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  entregable         Entregable @relation(fields: [entregableId], references: [id], onDelete: Restrict)
+  archivo            Archivo    @relation(fields: [archivoId], references: [id], onDelete: Restrict)
+  enviadoPor         Usuario    @relation("VersionEnviadaPor", fields: [enviadoPorId], references: [id], onDelete: Restrict)
+  revisadoPor        Usuario?   @relation("VersionRevisadaPor", fields: [revisadoPorId], references: [id], onDelete: Restrict)
+  @@unique([entregableId, numeroVersion])
+  @@index([archivoId])
+  @@map("entregable_version")
+}
+
+model Evento {
+  id            String     @id @default(uuid()) @db.Uuid
+  proyectoId    String     @map("proyecto_id") @db.Uuid
+  organizadorId String     @map("organizador_id") @db.Uuid
+  tipo          String     @db.VarChar(30)
+  titulo        String     @db.VarChar(160)
+  descripcion   String?    @db.Text
+  iniciaEn      DateTime   @map("inicia_en") @db.Timestamptz(6)
+  terminaEn     DateTime   @map("termina_en") @db.Timestamptz(6)
+  enlace        String?    @db.Text
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  proyecto      Proyecto   @relation(fields: [proyectoId], references: [id], onDelete: Restrict)
+  organizador   Usuario    @relation(fields: [organizadorId], references: [id], onDelete: Restrict)
+  asistentes    EventoAsistente[]
+  acuerdos      Acuerdo[]
+  notificaciones Notificacion[]
+  @@index([proyectoId, iniciaEn])
+  @@map("evento")
+}
+
+model EventoAsistente {
+  eventoId     String     @map("evento_id") @db.Uuid
+  usuarioId    String     @map("usuario_id") @db.Uuid
+  confirmacion AsistenciaEstado @default(PENDING)
+  respondedAt  DateTime?  @map("responded_at") @db.Timestamptz(6)
+  evento       Evento     @relation(fields: [eventoId], references: [id], onDelete: Restrict)
+  usuario      Usuario    @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  @@id([eventoId, usuarioId])
+  @@index([usuarioId])
+  @@map("evento_asistente")
+}
+
+model Acuerdo {
+  id              String    @id @default(uuid()) @db.Uuid
+  proyectoId      String    @map("proyecto_id") @db.Uuid
+  eventoId        String?   @map("evento_id") @db.Uuid
+  responsableId   String?   @map("responsable_id") @db.Uuid
+  descripcion     String    @db.Text
+  estado          AcuerdoEstado @default(OPEN)
+  fechaCompromiso DateTime? @map("fecha_compromiso") @db.Date
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  proyecto        Proyecto  @relation(fields: [proyectoId], references: [id], onDelete: Restrict)
+  evento          Evento?   @relation(fields: [eventoId], references: [id], onDelete: Restrict)
+  responsable     Usuario?  @relation(fields: [responsableId], references: [id], onDelete: Restrict)
+  @@index([proyectoId, estado])
+  @@map("acuerdo")
+}
+
+model Incidencia {
+  id             String    @id @default(uuid()) @db.Uuid
+  proyectoId     String    @map("proyecto_id") @db.Uuid
+  tareaId        String?   @map("tarea_id") @db.Uuid
+  reportadoPorId String    @map("reportado_por_id") @db.Uuid
+  asignadoAId    String?   @map("asignado_a_id") @db.Uuid
+  resumen        String    @db.Text
+  descripcion    String?   @db.Text
+  severidad      Prioridad @default(MEDIUM)
+  estado         IncidenciaEstado @default(OPEN)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  resolvedAt     DateTime? @map("resolved_at") @db.Timestamptz(6)
+  proyecto       Proyecto  @relation(fields: [proyectoId], references: [id], onDelete: Restrict)
+  tarea          Tarea?    @relation(fields: [tareaId], references: [id], onDelete: Restrict)
+  reportadoPor   Usuario   @relation("IncidenciaReportada", fields: [reportadoPorId], references: [id], onDelete: Restrict)
+  asignadoA      Usuario?  @relation("IncidenciaAsignada", fields: [asignadoAId], references: [id], onDelete: Restrict)
+  notificaciones Notificacion[]
+  @@index([proyectoId, estado])
+  @@map("incidencia")
+}
+
+model Notificacion {
+  id             String    @id @default(uuid()) @db.Uuid
+  destinatarioId String    @map("destinatario_id") @db.Uuid
+  actorId        String?   @map("actor_id") @db.Uuid
+  tipo           String    @db.VarChar(40)
+  titulo         String    @db.VarChar(160)
+  mensaje        String    @db.Text
+  proyectoId     String?   @map("proyecto_id") @db.Uuid
+  tareaId        String?   @map("tarea_id") @db.Uuid
+  eventoId       String?   @map("evento_id") @db.Uuid
+  solicitudId    String?   @map("solicitud_id") @db.Uuid
+  entregableId   String?   @map("entregable_id") @db.Uuid
+  incidenciaId   String?   @map("incidencia_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  leidaEn        DateTime? @map("leida_en") @db.Timestamptz(6)
+  destinatario   Usuario   @relation("NotificacionDestinatario", fields: [destinatarioId], references: [id], onDelete: Restrict)
+  actor          Usuario?  @relation("NotificacionActor", fields: [actorId], references: [id], onDelete: Restrict)
+  proyecto       Proyecto? @relation(fields: [proyectoId], references: [id], onDelete: Restrict)
+  tarea          Tarea?    @relation(fields: [tareaId], references: [id], onDelete: Restrict)
+  evento         Evento?   @relation(fields: [eventoId], references: [id], onDelete: Restrict)
+  solicitud      Solicitud? @relation(fields: [solicitudId], references: [id], onDelete: Restrict)
+  entregable     Entregable? @relation(fields: [entregableId], references: [id], onDelete: Restrict)
+  incidencia     Incidencia? @relation(fields: [incidenciaId], references: [id], onDelete: Restrict)
+  @@index([destinatarioId, leidaEn, createdAt])
+  @@map("notificacion")
+}
+
+model AuditoriaEvento {
+  id             String   @id @default(uuid()) @db.Uuid
+  actorId        String?  @map("actor_id") @db.Uuid
+  accion         String   @db.VarChar(80)
+  entidadTipo    String   @map("entidad_tipo") @db.VarChar(80)
+  entidadId      String   @map("entidad_id") @db.Uuid
+  datosAnteriores Json?  @map("datos_anteriores")
+  datosNuevos    Json?    @map("datos_nuevos")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  actor          Usuario? @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  @@index([entidadTipo, entidadId, createdAt])
+  @@map("auditoria_evento")
+}
