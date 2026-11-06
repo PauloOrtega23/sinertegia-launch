@@ -19,6 +19,7 @@ function controllerWithMissingClient() {
       update: async () => { throw new Error("No debe actualizar datos en esta prueba"); },
       findUnique: async () => null,
     },
+    $transaction: async (operation: (tx: never) => Promise<unknown>) => operation(prisma as never),
   };
   const audit = { record: async () => undefined };
   return new ClientsController(prisma as never, audit as never);

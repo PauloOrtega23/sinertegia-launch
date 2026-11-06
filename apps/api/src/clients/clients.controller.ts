@@ -57,9 +57,11 @@ export class ClientsController {
   @Post()
   async create(@Body() body: CreateClientDto, @Req() req: Request & { user: AuthUser }) {
     adminOnly(req.user);
-    const item = await this.prisma.cliente.create({ data: body });
-    await this.audit.record(req.user.id, "CREATE", "Cliente", item.id, { nombre: item.nombre });
-    return item;
+    return this.prisma.$transaction(async tx => {
+      const item = await tx.cliente.create({ data: body });
+      await this.audit.record(req.user.id, "CREATE", "Cliente", item.id, { nombre: item.nombre }, tx);
+      return item;
+    });
   }
 
   @Get(":id")
@@ -70,19 +72,24 @@ export class ClientsController {
   @Patch(":id")
   async update(@Param("id", new ParseUUIDPipe()) id: string, @Body() body: UpdateClientDto, @Req() req: Request & { user: AuthUser }) {
     adminOnly(req.user);
-    if (!Object.keys(body).length) throw new BadRequestException("Indica al menos un campo para actualizar");
+    const data = Object.fromEntries(Object.entries(body).filter(([, value]) => value !== undefined));
+    if (!Object.keys(data).length) throw new BadRequestException("Indica al menos un campo para actualizar");
     await this.findClient(id);
-    const item = await this.prisma.cliente.update({ where: { id }, data: body });
-    await this.audit.record(req.user.id, "UPDATE", "Cliente", id, body);
-    return item;
+    return this.prisma.$transaction(async tx => {
+      const item = await tx.cliente.update({ where: { id }, data });
+      await this.audit.record(req.user.id, "UPDATE", "Cliente", id, data, tx);
+      return item;
+    });
   }
 
   @Patch(":id/status")
   async status(@Param("id", new ParseUUIDPipe()) id: string, @Body() body: ClientStatusDto, @Req() req: Request & { user: AuthUser }) {
     adminOnly(req.user);
     await this.findClient(id);
-    const item = await this.prisma.cliente.update({ where: { id }, data: body });
-    await this.audit.record(req.user.id, "STATUS", "Cliente", id, body);
-    return item;
+    return this.prisma.$transaction(async tx => {
+      const item = await tx.cliente.update({ where: { id }, data: body });
+      await this.audit.record(req.user.id, "STATUS", "Cliente", id, body, tx);
+      return item;
+    });
   }
 }
