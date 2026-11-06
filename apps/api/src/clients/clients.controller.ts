@@ -10,20 +10,20 @@ import { PrismaService } from "../prisma.service";
 const trimText = ({ value }: { value: unknown }) => typeof value === "string" ? value.trim() : value;
 const trimOptionalText = ({ value }: { value: unknown }) => typeof value === "string" ? value.trim() || null : value;
 
-class CreateClientDto {
+export class CreateClientDto {
   @Transform(trimText) @IsString() @IsNotEmpty() @MaxLength(160) nombre!: string;
   @Transform(trimOptionalText) @IsOptional() @IsEmail() @MaxLength(160) correoContacto?: string | null;
   @Transform(trimOptionalText) @IsOptional() @IsString() @MaxLength(25) telefono?: string | null;
 }
 
-class UpdateClientDto {
+export class UpdateClientDto {
   @Transform(trimText) @IsOptional() @IsString() @IsNotEmpty() @MaxLength(160) nombre?: string;
   @Transform(trimOptionalText) @IsOptional() @IsEmail() @MaxLength(160) correoContacto?: string | null;
   @Transform(trimOptionalText) @IsOptional() @IsString() @MaxLength(25) telefono?: string | null;
 }
 
-class ClientStatusDto { @IsBoolean() activo!: boolean; }
-class ClientsQueryDto {
+export class ClientStatusDto { @IsBoolean() activo!: boolean; }
+export class ClientsQueryDto {
   @IsOptional() @IsString() @MaxLength(160) q?: string;
   @IsOptional() @IsIn(["true", "false"]) active?: "true" | "false";
 }
