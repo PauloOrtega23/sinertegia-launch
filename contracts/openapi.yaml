@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Sinertegia Launch API — primer incremento
-  version: 0.2.0
+  version: 0.3.0
   description: Rutas implementadas en este paquete; los módulos restantes se añadirán al desarrollarse.
 servers:
   - url: http://localhost:4000/api/v1
@@ -90,6 +90,113 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/Task' }
         '401': { description: No autorizado }
+  /clients:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Lista empresas cliente administrativas
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string, maxLength: 160 }
+          description: Búsqueda parcial sin distinción de mayúsculas en el nombre.
+        - in: query
+          name: active
+          schema: { type: string, enum: ["true", "false"] }
+          description: Filtra por estado; si se omite devuelve ambos estados.
+      responses:
+        '200':
+          description: Listado ordenado por nombre, limitado a 100 registros.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Client' }
+        '400': { description: Filtros inválidos }
+        '401': { description: No autorizado }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Crea una empresa cliente administrativa
+      description: Requiere rol ADMIN. No crea cuentas de acceso de Android.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateClientInput' }
+      responses:
+        '201':
+          description: Cliente creado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Client' }
+        '400': { description: Datos inválidos }
+        '401': { description: No autorizado }
+        '403': { description: Requiere rol ADMIN }
+  /clients/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Obtiene un cliente y sus proyectos no archivados
+      responses:
+        '200':
+          description: Cliente encontrado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientDetail' }
+        '400': { description: Identificador inválido }
+        '401': { description: No autorizado }
+        '404': { description: Cliente no encontrado }
+    patch:
+      security: [{ bearerAuth: [] }]
+      summary: Actualiza los campos administrativos soportados
+      description: Requiere rol ADMIN. Los campos correoContacto y telefono aceptan null para borrar su valor.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateClientInput' }
+      responses:
+        '200':
+          description: Cliente actualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Client' }
+        '400': { description: Datos o identificador inválidos }
+        '401': { description: No autorizado }
+        '403': { description: Requiere rol ADMIN }
+        '404': { description: Cliente no encontrado }
+  /clients/{id}/status:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      security: [{ bearerAuth: [] }]
+      summary: Activa o desactiva una empresa cliente
+      description: Requiere rol ADMIN. No afecta cuentas Android, que aún no forman parte de este módulo.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClientStatusInput' }
+      responses:
+        '200':
+          description: Estado actualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Client' }
+        '400': { description: Datos o identificador inválidos }
+        '401': { description: No autorizado }
+        '403': { description: Requiere rol ADMIN }
+        '404': { description: Cliente no encontrado }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -134,3 +241,47 @@ components:
           properties:
             id: { type: string, format: uuid }
             nombre: { type: string }
+    Client:
+      type: object
+      required: [id, nombre, activo]
+      properties:
+        id: { type: string, format: uuid }
+        nombre: { type: string, maxLength: 160 }
+        correoContacto: { type: string, format: email, maxLength: 160, nullable: true }
+        telefono: { type: string, maxLength: 25, nullable: true }
+        activo: { type: boolean }
+    ClientProject:
+      type: object
+      required: [id, nombre, estado]
+      properties:
+        id: { type: string, format: uuid }
+        nombre: { type: string }
+        estado: { type: string }
+    ClientDetail:
+      allOf:
+        - $ref: '#/components/schemas/Client'
+        - type: object
+          required: [proyectos]
+          properties:
+            proyectos:
+              type: array
+              items: { $ref: '#/components/schemas/ClientProject' }
+    CreateClientInput:
+      type: object
+      required: [nombre]
+      properties:
+        nombre: { type: string, maxLength: 160 }
+        correoContacto: { type: string, format: email, maxLength: 160, nullable: true }
+        telefono: { type: string, maxLength: 25, nullable: true }
+    UpdateClientInput:
+      type: object
+      minProperties: 1
+      properties:
+        nombre: { type: string, maxLength: 160 }
+        correoContacto: { type: string, format: email, maxLength: 160, nullable: true }
+        telefono: { type: string, maxLength: 25, nullable: true }
+    ClientStatusInput:
+      type: object
+      required: [activo]
+      properties:
+        activo: { type: boolean }
