@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Configure POSTGRES_USER en .env.docker}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configure POSTGRES_PASSWORD en .env.docker}
+      POSTGRES_DB: ${POSTGRES_DB:?Configure POSTGRES_DB en .env.docker}
+    ports:
+      - '5433:5432'
+    volumes:
+      - sinertegia_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sinertegia -d sinertegia"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  sinertegia_data:

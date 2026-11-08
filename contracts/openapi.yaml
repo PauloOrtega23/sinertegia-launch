@@ -1,0 +1,136 @@
+openapi: 3.0.3
+info:
+  title: Sinertegia Launch API — primer incremento
+  version: 0.2.0
+  description: Rutas implementadas en este paquete; los módulos restantes se añadirán al desarrollarse.
+servers:
+  - url: http://localhost:4000/api/v1
+paths:
+  /health:
+    get:
+      summary: Estado del backend (sin autenticación)
+      responses:
+        '200':
+          description: Servicio activo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+                  service: { type: string, example: sinertegia-api }
+                  version: { type: string, example: 0.1.0 }
+  /auth/login:
+    post:
+      summary: Inicio de sesión de personal interno
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [correo, password]
+              properties:
+                correo: { type: string, format: email }
+                password: { type: string, format: password }
+      responses:
+        '201':
+          description: Token de acceso de 15 minutos (sin refresh en esta iteración)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accessToken, tokenType, expiresIn, user]
+                properties:
+                  accessToken: { type: string }
+                  tokenType: { type: string, example: Bearer }
+                  expiresIn: { type: integer, example: 900 }
+                  user: { $ref: '#/components/schemas/User' }
+        '401': { description: Credenciales inválidas }
+  /auth/me:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Usuario actual
+      responses:
+        '200':
+          description: Usuario activo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { description: Sesión inválida }
+  /projects:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Proyectos visibles para el usuario
+      responses:
+        '200':
+          description: Listado limitado a 50 elementos (paginación pendiente)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Project' }
+        '401': { description: No autorizado }
+  /tasks/mine:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Tareas asignadas al usuario actual
+      responses:
+        '200':
+          description: Listado limitado a 50 elementos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Task' }
+        '401': { description: No autorizado }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  schemas:
+    User:
+      type: object
+      required: [id, nombre, correo, roles]
+      properties:
+        id: { type: string, format: uuid }
+        nombre: { type: string }
+        correo: { type: string, format: email }
+        roles:
+          type: array
+          items: { type: string, enum: [ADMIN, INTEGRANTE] }
+    Project:
+      type: object
+      required: [id, nombre, estado, cliente, totalTareas, totalMiembros]
+      properties:
+        id: { type: string, format: uuid }
+        nombre: { type: string }
+        estado: { type: string }
+        cliente:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            nombre: { type: string }
+        totalTareas: { type: integer }
+        totalMiembros: { type: integer }
+    Task:
+      type: object
+      required: [id, titulo, estado, prioridad, avancePorcentaje, proyecto]
+      properties:
+        id: { type: string, format: uuid }
+        titulo: { type: string }
+        descripcion: { type: string, nullable: true }
+        estado: { type: string }
+        prioridad: { type: string }
+        avancePorcentaje: { type: integer, minimum: 0, maximum: 100 }
+        fechaLimite: { type: string, nullable: true, format: date-time }
+        proyecto:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            nombre: { type: string }
