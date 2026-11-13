@@ -12,10 +12,13 @@ export async function POST(request: Request) {
     });
   } catch { return NextResponse.redirect(new URL("/login?error=1", origin), 303); }
   if (!res.ok) return NextResponse.redirect(new URL("/login?error=1", origin), 303);
-  const data = await res.json() as { accessToken: string };
+  const data = await res.json() as { accessToken: string; refreshToken: string };
   const response = NextResponse.redirect(new URL("/dashboard", origin), 303);
   response.cookies.set("sinertegia_access", data.accessToken, {
     httpOnly:true, secure:process.env.NODE_ENV === "production", sameSite:"lax", path:"/", maxAge:900
+  });
+  response.cookies.set("sinertegia_refresh", data.refreshToken, {
+    httpOnly:true, secure:process.env.NODE_ENV === "production", sameSite:"strict", path:"/", maxAge:1_209_600
   });
   return response;
 }

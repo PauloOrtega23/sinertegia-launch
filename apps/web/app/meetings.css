@@ -1,0 +1,21 @@
+.meetingGrid{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,410px),1fr));align-items:start}
+.meetingCard{padding:22px;min-width:0;background:#f5f2eb;color:#0c203a}
+.meetingCardTop{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}
+.meetingCard h2{font-family:Sora,Inter,sans-serif;font-size:1.15rem;line-height:1.4;color:#0c203a;margin:12px 0}
+.meetingState{font-size:.72rem;font-weight:800;border-radius:999px;padding:7px 10px;background:#e8dfcd;color:#69511e}
+.meetingStateCONFIRMED{background:#dbece2;color:#246343}.meetingStateREJECTED{background:#f2e0df;color:#843e36}.meetingStateCOUNTERPROPOSED{background:#dce7f3;color:#355b87}
+.meetingDescription{line-height:1.55;color:#516075}
+.meetingFacts{display:grid;gap:12px;margin:14px 0}
+.meetingFacts div{padding-bottom:9px;border-bottom:1px solid #ded8cb}
+.meetingFacts dt{color:#657083;font-size:.73rem;font-weight:750;margin-bottom:5px}
+.meetingFacts dd{margin:0;line-height:1.45;overflow-wrap:anywhere}
+.meetingForm{display:grid;gap:13px;border-top:1px solid #d9d1c3;padding-top:16px;margin-top:16px}
+.meetingForm h3{margin:0;color:#0c203a;font-size:1rem}
+.meetingForm label{display:grid;gap:5px;font-size:.78rem;color:#5f6e82;font-weight:750}
+.meetingFormRow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.meetingForm input,.meetingForm textarea{min-width:0;width:100%;padding:11px;border:1px solid #d9d1c3;background:#fbf9f5;color:#0c203a;border-radius:9px;font:inherit}
+.meetingForm input:focus-visible,.meetingForm textarea:focus-visible,.meetingForm button:focus-visible{outline:3px solid #d4a84e;outline-offset:2px}
+.meetingActions{display:flex;flex-wrap:wrap;gap:9px}
+.meetingHint{font-size:.74rem;line-height:1.5;color:#5f6e82}
+.meetingEmpty{grid-column:1/-1;padding:30px;background:#f5f2eb;color:#0c203a}
+@media(max-width:650px){.meetingFormRow{grid-template-columns:1fr}.meetingCard{padding:14px}}

@@ -1,0 +1,21 @@
+.ganttDateForm {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.ganttDateForm input,
+.ganttDateForm button {
+  min-height: 30px;
+  border: 1px solid rgb(212 168 78 / 24%);
+  border-radius: 7px;
+  background: rgb(255 255 255 / 5%);
+  color: #d7e0e9;
+  font: inherit;
+  font-size: 0.68rem;
+}
+
+.ganttDateForm input { padding: 0 5px; color-scheme: dark; }
+.ganttDateForm button { grid-column: 1 / -1; cursor: pointer; font-weight: 750; }
+.ganttDateForm button:hover,.ganttDateForm button:focus-visible { border-color: #d4a84e; color: #e0b95e; }

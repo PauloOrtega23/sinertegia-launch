@@ -1,13 +1,14 @@
 openapi: 3.0.3
 info:
   title: Sinertegia Launch API — primer incremento
-  version: 0.3.0
-  description: Rutas implementadas en este paquete; los módulos restantes se añadirán al desarrollarse.
+  version: 0.9.2
+  description: Rutas implementadas y verificadas contra el entorno aislado; las decisiones empresariales pendientes se documentan por separado.
 servers:
   - url: http://localhost:4000/api/v1
 paths:
   /health:
     get:
+      security: []
       summary: Estado del backend (sin autenticación)
       responses:
         '200':
@@ -20,8 +21,28 @@ paths:
                   status: { type: string, example: ok }
                   service: { type: string, example: sinertegia-api }
                   version: { type: string, example: 0.1.0 }
+  /health/ready:
+    get:
+      security: []
+      summary: Disponibilidad de API y esquema de base de datos
+      description: Verifica conectividad y objetos esenciales del esquema actual. No modifica datos.
+      responses:
+        '200':
+          description: API y base de datos listas
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service, version, database]
+                properties:
+                  status: { type: string, example: ok }
+                  service: { type: string, example: sinertegia-api }
+                  version: { type: string, example: 0.1.0 }
+                  database: { type: string, example: ready }
+        '503': { description: Base no disponible o esquema sin migrar }
   /auth/login:
     post:
+      security: []
       summary: Inicio de sesión de personal interno
       requestBody:
         required: true
@@ -35,7 +56,7 @@ paths:
                 password: { type: string, format: password }
       responses:
         '201':
-          description: Token de acceso de 15 minutos (sin refresh en esta iteración)
+          description: Token de acceso de 15 minutos y sesión renovable mediante cookie HTTP-only en la Web
           content:
             application/json:
               schema:
@@ -58,13 +79,78 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/User' }
         '401': { description: Sesión inválida }
+  /dashboard:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Centro de operaciones del usuario autenticado
+      description: ADMIN recibe una vista de portafolio; INTEGRANTE solo recibe sus tareas, proyectos, solicitudes y reuniones permitidas.
+      responses:
+        '200':
+          description: Resumen operativo basado en tareas, proyectos, solicitudes, eventos y auditoría existentes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [generatedAt, scope, summary, myWork, myTaskDistribution, feedTotals, myPriorityTasks, priorityTasks, attentionProjects, requests, meetings, activity]
+                properties:
+                  generatedAt: { type: string, format: date-time }
+                  scope: { type: string, enum: [PORTFOLIO, PERSONAL] }
+                  summary: { type: object }
+                  myWork: { type: object, description: Contadores personales calculados en la zona horaria de Ciudad de México. }
+                  myTaskDistribution: { type: object, description: Distribución real de las tareas propias por grupos de estado. }
+                  feedTotals: { type: object, description: Totales autorizados para decidir si cada vista previa ofrece Ver más. }
+                  myPriorityTasks: { type: array, maxItems: 3, items: { $ref: '#/components/schemas/Task' } }
+                  priorityTasks: { type: array, items: { $ref: '#/components/schemas/Task' } }
+                  attentionProjects: { type: array, items: { type: object } }
+                  requests: { type: array, items: { type: object } }
+                  meetings: { type: array, items: { type: object } }
+                  activity: { type: array, items: { type: object } }
+        '401': { description: No autorizado }
+  /dashboard/feed:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Registros paginados para las ventanas emergentes del Dashboard
+      description: Aplica el mismo alcance por rol, membresía y actor que el resumen del Dashboard. Los datos adicionales se recuperan solo cuando el usuario abre una vista completa.
+      parameters:
+        - { in: query, name: section, required: true, schema: { type: string, enum: [myTasks, attentionProjects, priorityTasks, meetings, requests, activity] } }
+        - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+        - { in: query, name: pageSize, schema: { type: integer, minimum: 1, maximum: 50, default: 10 } }
+      responses:
+        '200':
+          description: Página de registros autorizados para la sección solicitada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [section, data, meta]
+                properties:
+                  section: { type: string }
+                  data: { type: array, items: { type: object } }
+                  meta:
+                    type: object
+                    required: [page, pageSize, total, totalPages]
+                    properties:
+                      page: { type: integer }
+                      pageSize: { type: integer }
+                      total: { type: integer }
+                      totalPages: { type: integer }
+        '400': { description: Sección o paginación inválida }
+        '401': { description: No autorizado }
   /projects:
     get:
       security: [{ bearerAuth: [] }]
       summary: Proyectos visibles para el usuario
+      parameters:
+        - { in: query, name: q, schema: { type: string, maxLength: 160 } }
+        - { in: query, name: state, schema: { $ref: '#/components/schemas/ProjectState' } }
+        - { in: query, name: clientId, schema: { type: string, format: uuid } }
+        - { in: query, name: archived, schema: { type: string, enum: ["true", "false"] } }
+        - { in: query, name: scope, description: "lead = responsable principal; member = integrante no responsable; all = alcance autorizado", schema: { type: string, enum: [lead, member, all] } }
+        - { in: query, name: page, schema: { type: integer, minimum: 1 } }
+        - { in: query, name: pageSize, schema: { type: integer, minimum: 1, maximum: 100 } }
       responses:
         '200':
-          description: Listado limitado a 50 elementos (paginación pendiente)
+          description: Proyectos paginados y contadores de responsabilidad bajo los filtros activos.
           content:
             application/json:
               schema:
@@ -73,6 +159,91 @@ paths:
                   data:
                     type: array
                     items: { $ref: '#/components/schemas/Project' }
+                  scopeCounts: { type: object, properties: { lead: { type: integer }, member: { type: integer } } }
+        '401': { description: No autorizado }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Crea un proyecto con responsable principal único
+      description: Disponible para ADMIN o un usuario interno con autorización adicional para crear proyectos.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateProjectInput' }
+      responses:
+        '201': { description: Proyecto creado con responsable y auditoría atómica }
+        '400': { description: Datos o rango de fechas inválidos }
+        '401': { description: No autorizado }
+        '403': { description: Sin autorización para crear proyectos }
+        '404': { description: Cliente o responsable activo no encontrado }
+  /projects/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Detalle de un proyecto accesible
+      responses:
+        '200': { description: "Proyecto, cliente, responsable, equipo y conteos relacionados" }
+        '401': { description: No autorizado }
+        '404': { description: Proyecto inexistente o fuera del alcance del usuario }
+    patch:
+      security: [{ bearerAuth: [] }]
+      summary: Actualiza datos generales, estado y fechas del proyecto
+      description: Requiere ADMIN. La auditoría forma parte de la misma transacción.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateProjectInput' }
+      responses:
+        '200': { description: Proyecto actualizado }
+        '400': { description: Actualización vacía o rango de fechas inválido }
+        '403': { description: Requiere rol ADMIN }
+        '404': { description: Proyecto no encontrado }
+  /projects/{id}/members:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Agrega o reactiva un miembro interno
+      responses:
+        '201': { description: Miembro activo en el proyecto }
+        '403': { description: Requiere rol ADMIN }
+        '404': { description: Proyecto o usuario activo no encontrado }
+  /projects/{id}/responsible:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    patch:
+      security: [{ bearerAuth: [] }]
+      summary: Cambia el responsable principal a un miembro activo
+      responses:
+        '200': { description: Responsable principal actualizado }
+        '403': { description: Requiere ADMIN y membresía activa }
+        '404': { description: Proyecto no encontrado }
+  /projects/{id}/archive:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    patch:
+      security: [{ bearerAuth: [] }]
+      summary: Archiva un proyecto sin eliminar su historial
+      responses:
+        '200': { description: Proyecto archivado }
+        '403': { description: Requiere rol ADMIN }
+        '404': { description: Proyecto no encontrado }
+  /users/options:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Opciones mínimas de usuarios internos activos
+      description: Devuelve id, nombre y correo para selectores; no habilita administración de usuarios.
+      responses:
+        '200':
+          description: Usuarios internos activos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/UserOption' } }
         '401': { description: No autorizado }
   /tasks/mine:
     get:
@@ -90,6 +261,131 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/Task' }
         '401': { description: No autorizado }
+  /tasks:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Lista tareas dentro del alcance del usuario
+      parameters:
+        - { in: query, name: projectId, schema: { type: string, format: uuid } }
+        - { in: query, name: state, schema: { $ref: '#/components/schemas/TaskState' } }
+        - { in: query, name: priority, schema: { type: string, enum: [LOW, MEDIUM, HIGH, URGENT] } }
+        - { in: query, name: responsibleId, schema: { type: string, format: uuid } }
+        - { in: query, name: mine, description: "true = asignadas o con participación de colaborador", schema: { type: string, enum: ["true", "false"] } }
+        - { in: query, name: q, schema: { type: string, maxLength: 160 } }
+        - { in: query, name: page, schema: { type: integer, minimum: 1 } }
+        - { in: query, name: pageSize, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        '200': { description: Tareas paginadas y filtradas }
+        '400': { description: Filtros inválidos }
+        '401': { description: No autorizado }
+        '403': { description: Proyecto fuera del alcance }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Crea una tarea o subtarea
+      description: Requiere ADMIN o ser responsable principal del proyecto.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateTaskInput' }
+      responses:
+        '201': { description: Tarea creada con historial y auditoría atómica }
+        '400': { description: "Participantes, fechas o tarea principal inválidos" }
+        '403': { description: Sin permiso para crear en el proyecto }
+  /tasks/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Detalle colaborativo de una tarea
+      responses:
+        '200': { description: "Tarea con participantes, subtareas, checklist, dependencias, comentarios e historial" }
+        '403': { description: Usuario ajeno al proyecto }
+        '404': { description: Tarea no encontrada }
+    patch:
+      security: [{ bearerAuth: [] }]
+      summary: Actualiza una tarea conforme al permiso de cada campo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateTaskInput' }
+      responses:
+        '200': { description: Tarea actualizada con historial y auditoría atómica }
+        '400': { description: "Actualización vacía, fechas inválidas o subtareas incompletas" }
+        '403': { description: Acción fuera de los permisos del actor }
+        '404': { description: Tarea no encontrada }
+  /tasks/{id}/comments:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Agrega un comentario como participante autorizado
+      responses:
+        '201': { description: Comentario creado }
+        '403': { description: El actor no participa en la tarea }
+  /tasks/{id}/collaborators:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Agrega un colaborador miembro del proyecto
+      responses:
+        '201': { description: Colaborador asignado }
+        '400': { description: Usuario inválido o duplicado con el responsable }
+        '403': { description: Requiere ADMIN o responsable principal }
+  /tasks/{id}/collaborators/{userId}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      - { in: path, name: userId, required: true, schema: { type: string, format: uuid } }
+    delete:
+      security: [{ bearerAuth: [] }]
+      summary: Retira un colaborador sin borrar el historial
+      responses:
+        '200': { description: Relación retirada }
+        '403': { description: Requiere ADMIN o responsable principal }
+        '404': { description: Colaborador no encontrado }
+  /tasks/{id}/checklist:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Crea un elemento de checklist con propietario participante
+      responses:
+        '201': { description: Elemento creado }
+        '403': { description: Un colaborador solo puede crear elementos propios }
+  /tasks/{id}/checklist/{itemId}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      - { in: path, name: itemId, required: true, schema: { type: string, format: uuid } }
+    patch:
+      security: [{ bearerAuth: [] }]
+      summary: Modifica un elemento propio de checklist o como ADMIN
+      responses:
+        '200': { description: Elemento actualizado }
+        '403': { description: El actor no es propietario ni ADMIN }
+        '404': { description: Elemento no encontrado }
+  /tasks/{id}/dependencies:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Agrega una dependencia acíclica del mismo proyecto
+      responses:
+        '201': { description: Dependencia creada }
+        '400': { description: "Dependencia propia, externa o circular" }
+        '403': { description: Requiere ADMIN o responsable principal }
+  /tasks/{id}/dependencies/{dependsOnId}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      - { in: path, name: dependsOnId, required: true, schema: { type: string, format: uuid } }
+    delete:
+      security: [{ bearerAuth: [] }]
+      summary: Retira una dependencia
+      responses:
+        '200': { description: Dependencia retirada }
+        '403': { description: Requiere ADMIN o responsable principal }
+        '404': { description: Dependencia no encontrada }
   /clients:
     get:
       security: [{ bearerAuth: [] }]
@@ -197,27 +493,793 @@ paths:
         '401': { description: No autorizado }
         '403': { description: Requiere rol ADMIN }
         '404': { description: Cliente no encontrado }
+  /clients/{id}/contacts:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Contactos administrativos de una empresa cliente
+      responses:
+        '200': { description: Contactos de la empresa solicitada }
+        '401': { description: No autorizado }
+        '404': { description: Cliente no encontrado }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Registra un contacto para una empresa cliente
+      responses:
+        '201': { description: Contacto creado }
+        '400': { description: Datos inválidos }
+        '403': { description: Requiere rol ADMIN }
+  /clients/{id}/notes:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Observaciones internas de la empresa
+      responses:
+        '200': { description: Observaciones internas; no expuestas a Android }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Crea una observación interna trazable
+      responses:
+        '201': { description: Observación creada }
+  /clients/{id}/invitations:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Historial de invitaciones de la empresa
+      responses:
+        '200': { description: "Invitaciones incluyendo uso, revocación y vencimiento" }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Genera una invitación de 24 horas para un contacto activo
+      description: Requiere ADMIN. El envío de correo no se realiza hasta configurar proveedor transaccional.
+      responses:
+        '201': { description: Invitación creada; token y código se devuelven una sola vez }
+        '403': { description: Requiere rol ADMIN }
+  /client-auth/activate:
+    post:
+      security: []
+      summary: Activa una cuenta Android mediante invitación y código
+      responses:
+        '201': { description: Cuenta activada y token cliente emitido }
+        '401': { description: "Invitación inválida, usada, revocada o vencida" }
+  /client-auth/login:
+    post:
+      security: []
+      summary: Inicio de sesión de contacto cliente para Android
+      responses:
+        '201': { description: Token de cuenta cliente limitado a su empresa }
+        '401': { description: Credenciales inválidas }
+  /client/me:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Perfil de la cuenta cliente autenticada
+      description: Requiere un JWT con kind CLIENT. La respuesta se limita al clienteId del token.
+      responses:
+        '200': { description: Empresa y contacto de la cuenta cliente }
+        '401': { description: Sesión cliente inválida o expirada }
+  /clients/{id}/files:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Lista archivos privados de una empresa
+      responses:
+        '200': { description: Metadatos de archivos vinculados a la empresa }
+        '401': { description: No autorizado }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Carga un archivo privado en almacenamiento local de desarrollo
+      description: Requiere ADMIN. El contenido se envía codificado en base64 y se limita a 10 MB.
+      responses:
+        '201': { description: Archivo almacenado y vinculado a la empresa }
+        '400': { description: Contenido inválido }
+        '403': { description: Requiere rol ADMIN }
+  /clients/{id}/files/{fileId}/download:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      - { in: path, name: fileId, required: true, schema: { type: string, format: uuid } }
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Descarga un archivo privado vinculado a la empresa
+      responses:
+        '200': { description: Flujo binario autorizado }
+        '404': { description: Archivo no vinculado a la empresa }
+  /projects/{id}/members/{userId}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      - { in: path, name: userId, required: true, schema: { type: string, format: uuid } }
+    delete:
+      security: [{ bearerAuth: [] }]
+      summary: Retira lógicamente un miembro del proyecto
+      description: Requiere ADMIN y no permite retirar al responsable principal actual.
+      responses:
+        '200': { description: Membresía marcada inactiva con auditoría atómica }
+        '400': { description: El usuario es el responsable principal }
+        '403': { description: Requiere rol ADMIN }
+        '404': { description: Membresía activa no encontrada }
+  /auth/refresh:
+    post:
+      security: []
+      summary: Rota una sesión interna mediante refresh token de un solo uso
+      responses:
+        '201': { description: Nuevos tokens; el refresh anterior queda revocado atómicamente }
+        '401': { description: "Token inválido, expirado, revocado o ya utilizado" }
+  /auth/logout:
+    post:
+      security: []
+      summary: Revoca una sesión interna
+      responses:
+        '201': { description: Sesión revocada o cierre idempotente }
+  /users:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Lista usuarios internos
+      responses:
+        '200': { description: Usuarios y roles; solo ADMIN }
+        '403': { description: Requiere rol ADMIN }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Crea un usuario interno
+      responses:
+        '201': { description: Usuario creado con auditoría atómica }
+        '400': { description: Datos inválidos }
+        '403': { description: Requiere rol ADMIN }
+        '409': { description: Correo ya registrado }
+  /users/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    patch:
+      security: [{ bearerAuth: [] }]
+      summary: Actualiza rol, estado y permiso de un usuario interno
+      description: Impide desactivar al actor o eliminar el último ADMIN activo y revoca sesiones al desactivar o cambiar rol.
+      responses:
+        '200': { description: Usuario actualizado con auditoría atómica }
+        '400': { description: Actualización vacía o regla de seguridad incumplida }
+        '403': { description: Requiere rol ADMIN }
+        '404': { description: Usuario no encontrado }
+  /chat/general:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Lista mensajes del chat general interno
+      responses:
+        '200': { description: Mensajes persistidos }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Publica un mensaje en el chat general interno
+      responses:
+        '201': { description: Mensaje persistido }
+  /chat/general/read:
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Marca el chat general como leído
+      responses:
+        '201': { description: Punto de lectura actualizado }
+  /chat/tasks/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Lista el chat interno de una tarea
+      responses:
+        '200': { description: "Mensajes para ADMIN, responsable o colaborador" }
+        '403': { description: No participa en la tarea }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Publica en el chat interno de una tarea
+      responses:
+        '201': { description: Mensaje persistido }
+        '403': { description: No participa en la tarea }
+  /chat/tasks/{id}/read:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Marca el chat de tarea como leído
+      responses:
+        '201': { description: Punto de lectura actualizado }
+        '403': { description: No participa en la tarea }
+  /chat/unread:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Cuenta mensajes internos no leídos accesibles
+      responses:
+        '200': { description: Total y desglose por conversación }
+  /productivity:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Consulta contribuciones inmutables por tareas principales completadas
+      parameters:
+        - { in: query, name: period, schema: { type: string, enum: [week, month, year], default: month } }
+        - { in: query, name: projectId, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Total de tareas distintas y contribuciones por persona }
+        '403': { description: Fuera del alcance autorizado }
+  /agenda:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Agrega vencimientos de proyectos, tareas y eventos autorizados
+      parameters:
+        - { in: query, name: from, schema: { type: string, format: date } }
+        - { in: query, name: to, schema: { type: string, format: date } }
+        - { in: query, name: type, schema: { type: string, enum: [all, projects, tasks, events], default: all } }
+      responses:
+        '200': { description: Elementos reales ordenados por fecha }
+        '400': { description: Fechas inválidas o intervalo superior a 370 días }
+  /notifications:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Lista notificaciones del usuario autenticado
+      parameters:
+        - { in: query, name: unread, schema: { type: string, enum: ['true', 'false'] } }
+        - { in: query, name: page, schema: { type: integer, minimum: 1 } }
+        - { in: query, name: pageSize, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        '200': { description: Página de notificaciones y total no leído }
+  /notifications/{id}/read:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    patch:
+      security: [{ bearerAuth: [] }]
+      summary: Marca una notificación propia como leída
+      responses:
+        '200': { description: Notificación actualizada }
+        '404': { description: Notificación inexistente o ajena }
+  /notifications/read-all:
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Marca todas las notificaciones propias como leídas
+      responses:
+        '201': { description: Cantidad actualizada }
+  /requests:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Lista solicitudes externas dentro del alcance interno
+      parameters:
+        - { in: query, name: state, schema: { $ref: '#/components/schemas/ExternalRequestState' } }
+        - { in: query, name: projectId, schema: { type: string, format: uuid } }
+        - { in: query, name: assignedToId, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: ADMIN ve todas; INTEGRANTE solo asignadas o de sus proyectos }
+  /requests/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Detalle autorizado de una solicitud externa
+      responses:
+        '200': { description: Solicitud y conversación }
+        '404': { description: Inexistente o fuera del alcance }
+    patch:
+      security: [{ bearerAuth: [] }]
+      summary: Asigna o cambia el estado de una solicitud
+      responses:
+        '200': { description: Actualización y auditoría atómicas }
+        '400': { description: Actualización vacía o estado inválido }
+        '403': { description: Operación fuera del permiso del actor }
+        '404': { description: Solicitud no accesible }
+  /requests/{id}/comments:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Agrega una respuesta interna
+      responses:
+        '201': { description: Comentario y auditoría atómicos }
+        '404': { description: Solicitud no accesible }
+  /client/requests:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Lista solicitudes de la empresa cliente autenticada
+      responses:
+        '200': { description: Solicitudes aisladas por clienteId }
+        '401': { description: Cuenta cliente inválida }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Crea una solicitud para un proyecto de la misma empresa
+      responses:
+        '201': { description: Solicitud PENDING y auditoría atómicas }
+        '404': { description: "Proyecto archivado, inexistente o de otra empresa" }
+  /client/requests/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Detalle de solicitud de la empresa autenticada
+      responses:
+        '200': { description: Solicitud y conversación autorizadas }
+        '404': { description: Inexistente o de otra empresa }
+  /client/requests/{id}/comments:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Agrega una respuesta de cuenta cliente
+      responses:
+        '201': { description: Comentario y auditoría atómicos }
+        '404': { description: Inexistente o de otra empresa }
+  /tasks/{id}/evidence:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Lista evidencias privadas de una tarea autorizada
+      responses:
+        '200': { description: Metadatos de evidencias con tamaño serializable }
+        '403': { description: Usuario fuera del proyecto }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Adjunta evidencia privada a una tarea
+      description: Disponible para ADMIN, responsable principal, responsable de tarea o colaborador; usa almacenamiento configurable y auditoría atómica.
+      responses:
+        '201': { description: Archivo y evidencia persistidos }
+        '400': { description: "Contenido, tipo o tamaño inválido" }
+        '403': { description: No participa en la tarea }
+  /tasks/{id}/evidence/{evidenceId}/download:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      - { in: path, name: evidenceId, required: true, schema: { type: string, format: uuid } }
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Descarga una evidencia privada de tarea
+      responses:
+        '200': { description: Flujo binario autorizado }
+        '403': { description: Usuario fuera del proyecto }
+        '404': { description: Evidencia inexistente para la tarea }
+  /tasks/{id}/kanban:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    patch:
+      security: [{ bearerAuth: [] }]
+      summary: Mueve y ordena una tarea en el Kanban del proyecto
+      description: Normaliza de forma atómica las posiciones de las columnas de origen y destino. Solo ADMIN o el responsable principal del proyecto pueden planificar.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/KanbanMoveInput' }
+      responses:
+        '200': { description: Tarea persistida con su estado y orden nuevos }
+        '400': { description: "Estado, posición o regla de finalización inválidos" }
+        '403': { description: El actor no administra la planificación del proyecto }
+        '404': { description: Tarea no encontrada }
+  /chat/socket-token:
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Emite una credencial efímera para el WebSocket interno
+      description: El JWT dura 60 segundos, tiene kind INTERNAL_SOCKET y no se emite para cuentas cliente.
+      responses:
+        '201':
+          description: Credencial para conectar al namespace /chat
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, expiresIn]
+                properties:
+                  token: { type: string }
+                  expiresIn: { type: integer, example: 60 }
+        '401': { description: Sesión interna inválida }
+      x-websocket-events:
+        namespace: /chat
+        client: [chat:join, chat:message, chat:read, chat:unread]
+        server: [chat:message]
+        rooms: [general, task]
+  /reports:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Reporte autorizado de proyectos, tareas, productividad y solicitudes
+      parameters:
+        - { in: query, name: from, schema: { type: string, format: date } }
+        - { in: query, name: to, schema: { type: string, format: date } }
+        - { in: query, name: projectId, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Datos reales usados también por las exportaciones }
+        '400': { description: Intervalo temporal inválido o superior a cinco años }
+        '403': { description: Proyecto fuera del alcance autorizado }
+  /reports/export.pdf:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Exporta el mismo reporte autorizado como PDF
+      parameters:
+        - { in: query, name: from, schema: { type: string, format: date } }
+        - { in: query, name: to, schema: { type: string, format: date } }
+        - { in: query, name: projectId, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Documento PDF
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '403': { description: Proyecto fuera del alcance autorizado }
+  /reports/export.xlsx:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Exporta el mismo reporte autorizado como Excel
+      parameters:
+        - { in: query, name: from, schema: { type: string, format: date } }
+        - { in: query, name: to, schema: { type: string, format: date } }
+        - { in: query, name: projectId, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Libro XLSX
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        '403': { description: Proyecto fuera del alcance autorizado }
+  /auth/password/forgot:
+    post:
+      security: []
+      summary: Solicita recuperación de una contraseña interna
+      description: Devuelve siempre una respuesta genérica para impedir enumerar cuentas. La entrega depende del proveedor configurado.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [correo]
+              properties:
+                correo: { type: string, format: email, maxLength: 160 }
+      responses:
+        '201': { description: Solicitud aceptada de forma no enumerable }
+        '400': { description: Correo inválido }
+  /auth/password/reset:
+    post:
+      security: []
+      summary: Consume una recuperación de un solo uso y revoca sesiones activas
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, password]
+              properties:
+                token: { type: string, minLength: 30 }
+                password: { type: string, format: password, minLength: 12, maxLength: 128 }
+      responses:
+        '201': { description: Resultado no excepcional; reset true solo al consumir un token válido }
+        '400': { description: Cuerpo inválido }
+  /deliverables:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Lista entregables internos dentro del alcance del usuario
+      parameters:
+        - { in: query, name: projectId, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Entregables accesibles y cantidad de versiones }
+        '404': { description: Proyecto solicitado fuera del alcance }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Crea un entregable interno
+      description: Solo ADMIN o responsable principal. La tarea opcional debe pertenecer al proyecto.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateDeliverableInput' }
+      responses:
+        '201': { description: Entregable y auditoría atómicos }
+        '400': { description: Datos inválidos o tarea de otro proyecto }
+        '403': { description: El actor no administra el proyecto }
+        '404': { description: Proyecto fuera del alcance }
+  /deliverables/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Detalle interno y versiones inmutables del entregable
+      responses:
+        '200': { description: Entregable y versiones autorizadas }
+        '404': { description: Inexistente o fuera del alcance }
+  /deliverables/{id}/versions:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Publica una nueva versión inmutable
+      description: Solo ADMIN o responsable principal; persiste metadatos y auditoría antes de confirmar y elimina el objeto físico si la transacción falla.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateDeliverableVersionInput' }
+      responses:
+        '201': { description: Nueva versión consecutiva y archivo asociado }
+        '400': { description: Archivo inválido }
+        '403': { description: El actor no administra el proyecto }
+        '404': { description: Entregable fuera del alcance }
+  /deliverables/{id}/versions/{versionId}/download:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      - { in: path, name: versionId, required: true, schema: { type: string, format: uuid } }
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Descarga una versión autorizada
+      responses:
+        '200': { description: Flujo binario con nombre y tipo originales }
+        '404': { description: Entregable o versión inexistentes dentro del alcance }
+  /client-auth/password/forgot:
+    post:
+      tags: [client-auth]
+      security: []
+      summary: Solicita recuperación de acceso de una cuenta cliente
+      description: Respuesta genérica contra enumeración. Requiere proveedor configurado o NODE_ENV=test.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clienteId, correo]
+              properties:
+                clienteId: { type: string, format: uuid }
+                correo: { type: string, format: email }
+      responses:
+        '201': { description: Respuesta indistinguible; testToken solo en entorno test }
+  /client-auth/password/reset:
+    post:
+      tags: [client-auth]
+      security: []
+      summary: Restablece contraseña cliente usando enlace temporal de un solo uso
+      description: El restablecimiento incrementa sessionVersion e invalida JWT anteriores de esa cuenta.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, password]
+              properties:
+                token: { type: string, minLength: 30 }
+                password: { type: string, minLength: 12, maxLength: 128 }
+      responses:
+        '201': { description: Campo reset true si consumió el token; false para token inválido o usado }
+  /client/projects:
+    get:
+      tags: [client-projects]
+      security: [{ bearerAuth: [] }]
+      summary: Lista los proyectos de la empresa autenticada por Android
+      description: No expone tareas, equipo, chat ni información de otras empresas. El porcentaje oficial permanece nulo hasta aprobar P-01.
+      responses:
+        '200': { description: "Lista de proyectos autorizados, avancePorcentaje nulo temporalmente" }
+        '401': { description: Token CLIENT inválido }
+  /client/projects/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [client-projects]
+      security: [{ bearerAuth: [] }]
+      summary: Resumen de un proyecto de la empresa, sin tareas internas
+      responses:
+        '200': { description: Datos públicos autorizados de un proyecto }
+        '401': { description: Token CLIENT inválido }
+        '404': { description: Proyecto ajeno o inexistente }
+  /client/meetings:
+    get:
+      tags: [client-meetings]
+      security: [{ bearerAuth: [] }]
+      summary: Consulta reuniones de proyectos de la empresa
+      responses:
+        '200': { description: Reuniones de empresa actual y estado de la respuesta }
+        '401': { description: Token CLIENT inválido }
+    post:
+      tags: [client-meetings]
+      security: [{ bearerAuth: [] }]
+      summary: Propone una reunión virtual para proyecto propio
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClientMeetingInput' }
+      responses:
+        '201': { description: Propuesta creada sin confirmación automática }
+        '400': { description: Fechas inválidas o faltantes }
+        '401': { description: Token CLIENT inválido }
+        '404': { description: Proyecto fuera de su empresa }
+  /client/meetings/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [client-meetings]
+      security: [{ bearerAuth: [] }]
+      summary: Detalle de reunión de la empresa
+      responses:
+        '200': { description: Reunión autorizada }
+        '404': { description: Reunión ajena o inexistente }
+  /client/meetings/{id}/accept-alternative:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [client-meetings]
+      security: [{ bearerAuth: [] }]
+      summary: Cliente acepta explícitamente una alternativa del equipo
+      description: Solo desde COUNTERPROPOSED; la contrapropuesta no se confirma por acción del personal.
+      responses:
+        '201': { description: "Alternativa confirmada, identidad de cuenta registrada" }
+        '400': { description: Estado inválido o alternativa ya resuelta }
+        '404': { description: Reunión fuera de su empresa }
+  /meetings:
+    get:
+      tags: [meetings]
+      security: [{ bearerAuth: [] }]
+      summary: Reuniones visibles por rol interno y membresía de proyecto
+      responses:
+        '200': { description: Propuestas y respuestas de los proyectos autorizados }
+        '401': { description: Sesión interna inválida }
+  /meetings/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [meetings]
+      security: [{ bearerAuth: [] }]
+      summary: Detalle interno de propuesta de reunión
+      responses:
+        '200': { description: Reunión dentro del alcance del usuario }
+        '404': { description: Sin acceso al proyecto }
+  /meetings/{id}/respond:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    patch:
+      tags: [meetings]
+      security: [{ bearerAuth: [] }]
+      summary: Acepta, rechaza o contrapropone una reunión
+      description: Solo ADMIN o responsable principal; la contrapropuesta requiere aceptación posterior por una cuenta CLIENT.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MeetingDecisionInput' }
+      responses:
+        '200': { description: Respuesta y auditoría persistidas }
+        '400': { description: Transición inválida o fecha alternativa incorrecta }
+        '403': { description: El integrante no administra el proyecto }
+        '404': { description: Fuera del alcance }
+  /client/deliverables:
+    get:
+      tags: [client-deliverables]
+      security: [{ bearerAuth: [] }]
+      summary: Lista únicamente entregables con versiones publicadas a su empresa
+      responses:
+        '200': { description: Proyección sin tareas ni equipos internos }
+        '401': { description: Token CLIENT inválido }
+  /client/deliverables/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [client-deliverables]
+      security: [{ bearerAuth: [] }]
+      summary: Versiones publicadas para esta empresa y su historial de respuestas
+      responses:
+        '200': { description: Solo versiones con visibleCliente verdadero }
+        '404': { description: No publicado o pertenece a otra empresa }
+  /client/deliverables/{id}/versions/{versionId}/download:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      - { in: path, name: versionId, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [client-deliverables]
+      security: [{ bearerAuth: [] }]
+      summary: Descarga privada de versión publicada
+      responses:
+        '200': { description: "Archivo binario, sin URL pública permanente" }
+        '404': { description: "Otra empresa, versión privada o inexistente" }
+  /client/deliverables/{id}/versions/{versionId}/responses:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      - { in: path, name: versionId, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [client-deliverables]
+      security: [{ bearerAuth: [] }]
+      summary: Cuenta de cliente aprueba o solicita correcciones
+      description: Registra respuesta inmutable; no confirma aprobación oficial por sí sola.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClientDeliverableResponseInput' }
+      responses:
+        '201': { description: Respuesta registrada para la versión publicada }
+        '400': { description: Versión ya confirmada oficialmente }
+        '404': { description: Versión privada o de otra empresa }
+  /deliverables/{id}/versions/{versionId}/publish:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      - { in: path, name: versionId, required: true, schema: { type: string, format: uuid } }
+    patch:
+      tags: [deliverables]
+      security: [{ bearerAuth: [] }]
+      summary: Expone expresamente una versión a las cuentas de su empresa
+      responses:
+        '200': { description: Visibilidad publicada con auditoría }
+        '403': { description: Sin permiso ADMIN/responsable de proyecto }
+        '404': { description: Versión fuera del alcance }
+  /deliverables/{id}/versions/{versionId}/confirm:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      - { in: path, name: versionId, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [deliverables]
+      security: [{ bearerAuth: [] }]
+      summary: Confirma aprobación oficial tras última respuesta positiva del cliente
+      description: Solo ADMIN o responsable principal; P-06 define si deben ampliarse reglas para respuestas contradictorias.
+      responses:
+        '201': { description: Estado APPROVED y responsable confirmador }
+        '400': { description: Sin aprobación cliente positiva o ya confirmado }
+        '403': { description: Sin permiso para confirmar }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
   schemas:
+    ClientMeetingInput:
+      type: object
+      required: [proyectoId, titulo, inicio, fin]
+      properties:
+        proyectoId: { type: string, format: uuid }
+        titulo: { type: string, maxLength: 160 }
+        descripcion: { type: string, maxLength: 5000 }
+        inicio: { type: string, format: date-time, description: ISO 8601 con offset }
+        fin: { type: string, format: date-time, description: ISO 8601 con offset }
+    MeetingDecisionInput:
+      type: object
+      required: [accion]
+      properties:
+        accion: { type: string, enum: [ACCEPT, REJECT, COUNTER] }
+        inicioAlternativo: { type: string, format: date-time }
+        finAlternativo: { type: string, format: date-time }
+        motivo: { type: string, maxLength: 500 }
+        enlaceVirtual: { type: string, format: uri, pattern: '^https://' }
+    ClientDeliverableResponseInput:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [APPROVE, CHANGES_REQUESTED] }
+        comentario: { type: string, maxLength: 5000 }
+    ExternalRequestState:
+      type: string
+      enum: [PENDING, IN_PROGRESS, ATTENDED, CANCELLED]
     User:
       type: object
-      required: [id, nombre, correo, roles]
+      required: [id, nombre, correo, roles, puedeCrearProyectos]
       properties:
         id: { type: string, format: uuid }
         nombre: { type: string }
         correo: { type: string, format: email }
+        puedeCrearProyectos: { type: boolean }
         roles:
           type: array
           items: { type: string, enum: [ADMIN, INTEGRANTE] }
+    UserOption:
+      type: object
+      required: [id, nombre, correo]
+      properties:
+        id: { type: string, format: uuid }
+        nombre: { type: string }
+        correo: { type: string, format: email }
+    PaginationMeta:
+      type: object
+      required: [page, pageSize, total, totalPages]
+      properties:
+        page: { type: integer, minimum: 1 }
+        pageSize: { type: integer, minimum: 1 }
+        total: { type: integer, minimum: 0 }
+        totalPages: { type: integer, minimum: 1 }
+    ProjectState:
+      type: string
+      enum: [DRAFT, PLANNED, ACTIVE, ON_HOLD, COMPLETED, CANCELLED]
     Project:
       type: object
       required: [id, nombre, estado, cliente, totalTareas, totalMiembros]
       properties:
         id: { type: string, format: uuid }
         nombre: { type: string }
-        estado: { type: string }
+        descripcion: { type: string, nullable: true }
+        estado: { $ref: '#/components/schemas/ProjectState' }
+        fechaInicio: { type: string, format: date, nullable: true }
+        fechaFinEstimada: { type: string, format: date, nullable: true }
         cliente:
           type: object
           properties:
@@ -225,6 +1287,35 @@ components:
             nombre: { type: string }
         totalTareas: { type: integer }
         totalMiembros: { type: integer }
+    CreateProjectInput:
+      type: object
+      required: [clienteId, responsableId, nombre]
+      properties:
+        clienteId: { type: string, format: uuid }
+        responsableId: { type: string, format: uuid }
+        nombre: { type: string, maxLength: 160 }
+        descripcion: { type: string, maxLength: 5000, nullable: true }
+        estado: { $ref: '#/components/schemas/ProjectState' }
+        fechaInicio: { type: string, format: date, nullable: true }
+        fechaFinEstimada: { type: string, format: date, nullable: true }
+    UpdateProjectInput:
+      type: object
+      minProperties: 1
+      properties:
+        nombre: { type: string, maxLength: 160 }
+        descripcion: { type: string, maxLength: 5000, nullable: true }
+        estado: { $ref: '#/components/schemas/ProjectState' }
+        fechaInicio: { type: string, format: date, nullable: true }
+        fechaFinEstimada: { type: string, format: date, nullable: true }
+    TaskState:
+      type: string
+      enum: [PENDING, ASSIGNED, IN_PROGRESS, PAUSED, IN_REVIEW, COMPLETED, CANCELLED]
+    KanbanMoveInput:
+      type: object
+      required: [estado, position]
+      properties:
+        estado: { $ref: '#/components/schemas/TaskState' }
+        position: { type: integer, minimum: 0 }
     Task:
       type: object
       required: [id, titulo, estado, prioridad, avancePorcentaje, proyecto]
@@ -232,7 +1323,7 @@ components:
         id: { type: string, format: uuid }
         titulo: { type: string }
         descripcion: { type: string, nullable: true }
-        estado: { type: string }
+        estado: { $ref: '#/components/schemas/TaskState' }
         prioridad: { type: string }
         avancePorcentaje: { type: integer, minimum: 0, maximum: 100 }
         fechaLimite: { type: string, nullable: true, format: date-time }
@@ -241,6 +1332,34 @@ components:
           properties:
             id: { type: string, format: uuid }
             nombre: { type: string }
+    CreateTaskInput:
+      type: object
+      required: [proyectoId, titulo]
+      properties:
+        proyectoId: { type: string, format: uuid }
+        parentId: { type: string, format: uuid, nullable: true }
+        responsableId: { type: string, format: uuid, nullable: true }
+        colaboradorIds: { type: array, uniqueItems: true, items: { type: string, format: uuid } }
+        titulo: { type: string, maxLength: 160 }
+        descripcion: { type: string, maxLength: 5000, nullable: true }
+        prioridad: { type: string, enum: [LOW, MEDIUM, HIGH, URGENT] }
+        estado: { $ref: '#/components/schemas/TaskState' }
+        fechaInicio: { type: string, format: date, nullable: true }
+        fechaFinEstimada: { type: string, format: date, nullable: true }
+        fechaLimite: { type: string, format: date, nullable: true }
+    UpdateTaskInput:
+      type: object
+      minProperties: 1
+      properties:
+        titulo: { type: string, maxLength: 160 }
+        descripcion: { type: string, maxLength: 5000, nullable: true }
+        responsableId: { type: string, format: uuid, nullable: true }
+        prioridad: { type: string, enum: [LOW, MEDIUM, HIGH, URGENT] }
+        estado: { $ref: '#/components/schemas/TaskState' }
+        fechaInicio: { type: string, format: date, nullable: true }
+        fechaFinEstimada: { type: string, format: date, nullable: true }
+        fechaLimite: { type: string, format: date, nullable: true }
+        ordenKanban: { type: integer, minimum: 0 }
     Client:
       type: object
       required: [id, nombre, activo]
@@ -285,3 +1404,18 @@ components:
       required: [activo]
       properties:
         activo: { type: boolean }
+    CreateDeliverableInput:
+      type: object
+      required: [projectId, nombre]
+      properties:
+        projectId: { type: string, format: uuid }
+        tareaId: { type: string, format: uuid, nullable: true }
+        nombre: { type: string, maxLength: 160 }
+        descripcion: { type: string, maxLength: 5000, nullable: true }
+    CreateDeliverableVersionInput:
+      type: object
+      required: [nombre, mimeType, contenidoBase64]
+      properties:
+        nombre: { type: string, maxLength: 255 }
+        mimeType: { type: string, maxLength: 120 }
+        contenidoBase64: { type: string, format: byte }

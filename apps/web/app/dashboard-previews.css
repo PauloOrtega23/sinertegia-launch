@@ -1,0 +1,65 @@
+.dashboardFocusGrid{align-items:start!important}
+.dashboardOperationsGrid{--dashboard-preview-card-height:360px;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:stretch!important}
+.dashboardSupportGrid{--dashboard-preview-card-height:350px;grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:stretch!important}
+.dashboardOperationsGrid>.dashboardPreviewCard,.dashboardSupportGrid>.dashboardPreviewCard{display:grid;grid-template-rows:auto minmax(0,1fr) auto;align-self:stretch;height:var(--dashboard-preview-card-height)!important;min-height:0!important;overflow:hidden}
+.dashboardOperationsGrid>.dashboardPreviewCard:only-child{grid-column:1/-1}
+.dashboardPreviewHeading{gap:14px;min-height:66px}
+.dashboardPreviewHeading>div{min-width:0}
+.dashboardPreviewHeading h2{line-height:1.25}
+.dashboardPreviewHeading>svg{flex:none;color:#a36e17}
+.dashboardPreviewList,.dashboardFeedFullList{list-style:none;margin:13px 0 0;padding:0}
+.dashboardOperationsGrid .dashboardPreviewList,.dashboardSupportGrid .dashboardPreviewList{min-height:0;align-self:stretch;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#cbbd9e transparent}
+.dashboardOperationsGrid .dashboardCompactEmpty,.dashboardSupportGrid .dashboardCompactEmpty{align-self:stretch;margin:13px 0 0}
+.dashboardPreviewRow{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-top:1px solid #e1d8ca;min-width:0}
+.dashboardPreviewRow:first-child{border-top-color:#d7cdbd}
+.dashboardPreviewMain{min-width:0;flex:1}
+.dashboardPreviewMain>a,.dashboardPreviewMain>strong{display:block;color:#10243c;font-size:12px;font-weight:800;line-height:1.4;text-decoration:none;overflow-wrap:anywhere}
+.dashboardPreviewMain>a:hover,.dashboardPreviewMain small a:hover,.dashboardActivityRow span a:hover{text-decoration:underline}
+.dashboardPreviewMain small,.dashboardPreviewMain>span{display:block;margin-top:4px;color:#647285;font-size:10px;line-height:1.5;overflow-wrap:anywhere}
+.dashboardPreviewMain small a,.dashboardActivityRow span a{color:#5d6574;font-weight:750;text-decoration:none}
+.dashboardPreviewMeta{display:flex;align-items:flex-end;gap:5px;flex-direction:column;flex:none}
+.dashboardTaskPreviewRow{display:grid;grid-template-columns:7px minmax(0,1fr) auto;align-items:start}
+.dashboardTaskPreviewRow .dashboardPriorityDot{margin-top:6px}
+.dashboardActivityRow .activityDot{width:7px;height:7px;flex:0 0 7px;margin-top:6px;border-radius:50%;background:#d4a84e;box-shadow:0 0 0 4px rgba(212,168,78,.15)}
+.dashboardRowArrow{display:grid;place-items:center;width:28px;height:28px;flex:0 0 28px;border-radius:8px;color:#936315;background:#eee5d6}
+.dashboardCompactEmpty{padding:20px 6px 12px;text-align:left;line-height:1.5}
+.dashboardPreviewFooter{display:flex;align-items:center;justify-content:flex-end;min-height:45px;margin-top:0;padding-top:11px;border-top:1px solid #ded5c7}
+.dashboardMoreButton{display:inline-flex;align-items:center;gap:8px;border:1px solid #cbbd9e;border-radius:9px;padding:8px 10px;background:#f9f5ed;color:#6e4c16;font:800 11px Inter,sans-serif;cursor:pointer;transition:border-color .18s,background .18s,transform .18s}
+.dashboardMoreButton span{display:grid;place-items:center;min-width:22px;height:20px;padding:0 6px;border-radius:999px;background:#d4a84e;color:#13243a;font-size:10px}
+.dashboardMoreButton:hover{border-color:#d4a84e;background:#fffaf0;transform:translateY(-1px)}
+.dashboardSectionLink{display:inline-flex;align-items:center;gap:5px;color:#805817;font-size:11px;font-weight:800;text-decoration:none}
+.dashboardSectionLink:hover{text-decoration:underline}
+.dashboardPreviewFooterSpacer{display:block;width:1px;height:32px}
+.dashboardFeedDialog{width:min(760px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 32px);padding:0;border:0;border-radius:18px;background:transparent;color:#0c203a;overflow:hidden;box-shadow:0 28px 90px rgba(0,0,0,.48)}
+.dashboardFeedDialog::backdrop{background:rgba(2,12,23,.78);backdrop-filter:blur(5px)}
+.dashboardFeedDialogSurface{display:grid;grid-template-rows:auto minmax(0,1fr) auto;max-height:calc(100dvh - 32px);background:#f5f2eb;border:1px solid rgba(230,196,126,.42);border-radius:18px;overflow:hidden}
+.dashboardFeedDialogSurface>header{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;padding:22px 24px 18px;border-bottom:1px solid #d9d1c3;background:linear-gradient(135deg,#0b2843,#071a2f);color:#fff}
+.dashboardFeedDialogSurface>header h2{margin:5px 0 3px;color:#fff;font:750 22px Sora,Inter,sans-serif;letter-spacing:-.025em}
+.dashboardFeedDialogSurface>header p{margin:0;color:#aebdca;font-size:11px}
+.dashboardDialogClose{display:grid;place-items:center;width:36px;height:36px;flex:0 0 36px;border:1px solid rgba(255,255,255,.2);border-radius:10px;background:rgba(255,255,255,.07);color:#fff;font:400 25px/1 Arial,sans-serif;cursor:pointer}
+.dashboardDialogClose:hover{background:rgba(212,168,78,.22);border-color:#d4a84e}
+.dashboardFeedDialogBody{min-height:180px;padding:3px 24px 16px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
+.dashboardFeedFullList{margin-top:0}
+.dashboardFeedFullList .dashboardPreviewRow{padding:14px 0}
+.dashboardFeedDialogSurface>footer{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-height:66px;padding:12px 24px;border-top:1px solid #d9d1c3;background:#eee8de}
+.dashboardFeedDialogSurface>footer>span{margin-right:auto;color:#687587;font-size:11px}
+.dashboardFeedDialogSurface>footer .btn{width:auto;margin:0;text-decoration:none}
+.dashboardFeedLoading{display:flex;align-items:center;justify-content:center;gap:10px;padding:24px;color:#657386;font-size:12px}
+.dashboardFeedLoading span{width:16px;height:16px;border:2px solid #d7c8aa;border-top-color:#a66f19;border-radius:50%;animation:dashboardFeedSpin .8s linear infinite}
+.dashboardFeedError{display:grid;justify-items:center;gap:12px;padding:32px;text-align:center;color:#7e3942}
+.dashboardFeedError p{margin:0}
+.skeletonVariant-dashboard .skeletonBodyV6{align-items:start}
+.skeletonVariant-dashboard .skeletonPanelV6{min-height:315px}
+.skeletonPreviewGridV7{display:grid;gap:16px;align-items:stretch}
+.skeletonPreviewOperationsV7{grid-template-columns:repeat(2,minmax(0,1fr))}
+.skeletonPreviewSupportV7{grid-template-columns:repeat(3,minmax(0,1fr))}
+.skeletonPreviewCardV7{display:grid;align-content:start;gap:12px;height:350px;padding:18px;border:1px solid #d9d1c3;border-radius:16px;background:#f5f2eb;box-shadow:0 10px 27px rgba(3,18,32,.13)}
+.skeletonPreviewOperationsV7 .skeletonPreviewCardV7{height:360px}
+.skeletonPreviewRowV7{display:grid;grid-template-columns:35px minmax(0,1fr);gap:10px;align-items:center;padding-top:10px;border-top:1px solid #e2d8c9}
+.skeletonPreviewRowV7 .skeletonAvatarV6{width:35px;height:35px}
+.skeletonPreviewRowV7>div{display:grid;gap:8px}
+@keyframes dashboardFeedSpin{to{transform:rotate(360deg)}}
+@media(max-width:1000px){.dashboardSupportGrid,.skeletonPreviewSupportV7{grid-template-columns:repeat(2,minmax(0,1fr))!important}.dashboardOperationsGrid,.skeletonPreviewOperationsV7{grid-template-columns:1fr!important}}
+@media(max-width:700px){.dashboardOperationsGrid{--dashboard-preview-card-height:390px}.dashboardSupportGrid{--dashboard-preview-card-height:380px;grid-template-columns:1fr!important}.skeletonPreviewGridV7{grid-template-columns:1fr!important}.skeletonPreviewOperationsV7 .skeletonPreviewCardV7{height:390px}.skeletonPreviewSupportV7 .skeletonPreviewCardV7{height:380px}.dashboardPreviewHeading{align-items:flex-start}.dashboardFeedDialog{width:calc(100vw - 20px);max-height:calc(100dvh - 20px)}.dashboardFeedDialogSurface{max-height:calc(100dvh - 20px)}.dashboardFeedDialogSurface>header{padding:18px}.dashboardFeedDialogBody{padding:2px 18px 12px}.dashboardFeedDialogSurface>footer{align-items:stretch;flex-wrap:wrap;padding:12px 18px}.dashboardFeedDialogSurface>footer>span{width:100%;margin:0}.dashboardFeedDialogSurface>footer .btn{flex:1}.dashboardTaskPreviewRow{grid-template-columns:7px minmax(0,1fr)}.dashboardTaskPreviewRow .dashboardPreviewMeta{grid-column:2;align-items:flex-start;flex-direction:row;flex-wrap:wrap}.dashboardPreviewRow>.statusBadge{max-width:92px}}
+@media(max-width:430px){.dashboardFeedDialogSurface>header h2{font-size:19px}.dashboardPreviewCard{padding:15px!important}.dashboardPreviewRow{gap:8px}.dashboardFeedDialogSurface>footer .btn{flex-basis:100%}}
+@media(prefers-reduced-motion:reduce){.dashboardMoreButton{transition:none}.dashboardMoreButton:hover{transform:none}.dashboardFeedLoading span{animation:none}}

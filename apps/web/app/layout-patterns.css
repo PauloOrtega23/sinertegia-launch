@@ -1,0 +1,55 @@
+/* Patrones de distribución compartidos. Las columnas y cortes responsive siguen
+ * perteneciendo a cada módulo; esta utilidad solo expresa igualdad por fila. */
+.equalHeightGrid,.clientMetrics,.dashboardMetrics,.clientCardGrid,.profileMiniGrid,.roleScopeGrid,.portfolioCards,.workspaceStats,.taskStatsV6,.requestsOverviewV6,.productivitySummary,.reportMetrics{align-items:stretch}
+.equalHeightGrid>*,.clientMetrics>*,.dashboardMetrics>*,.clientCardGrid>*,.profileMiniGrid>*,.roleScopeGrid>*,.portfolioCards>*,.workspaceStats>*,.taskStatsV6>*,.requestsOverviewV6>*,.productivitySummary>*,.reportMetrics>*{min-width:0;height:100%}
+.equalHeightGrid .metricCard,.equalHeightGrid>article,.equalHeightGrid>a{align-self:stretch}
+.equalHeightGrid .clientDirectoryCard{display:flex;flex-direction:column}
+.equalHeightGrid .clientDirectoryCard>div:last-child{margin-top:auto}
+.equalHeightGrid .roleScopeCard{display:grid;grid-template-rows:auto auto minmax(0,1fr)}
+.equalHeightGrid .profileMiniCard{display:grid;grid-template-rows:auto auto minmax(0,1fr);align-content:start}
+.equalHeightGrid .workspaceStatCard,.equalHeightGrid .taskStatCard,.equalHeightGrid .requestStatCard,.equalHeightGrid .productivityStatCard,.equalHeightGrid .reportStatCard{display:grid;align-content:center}
+.equalHeightGrid .reportChart{height:100%}
+.productivitySummary{grid-template-columns:repeat(2,minmax(0,1fr))}
+.productivitySummary>article,.workspaceStats>article,.taskStatsV6>div,.requestsOverviewV6>article,.reportMetrics>article{align-self:stretch}
+
+/* Detalle de tarea: dos columnas independientes. Así un historial extenso en
+ * la columna principal no crea huecos artificiales en relaciones y recursos. */
+.taskDetailV4>.taskWorkspaceGridV7{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(290px,.85fr);gap:18px;align-items:start;min-width:0}
+.taskPrimaryColumnV7,.taskSecondaryColumnV7{display:grid;align-content:start;gap:18px;min-width:0}
+.taskWorkspaceGridV7 :where(.card,.taskChatPanelV6){min-width:0;margin:0!important;scroll-margin-top:24px}
+.taskWorkspaceGridV7>.taskPrimaryColumnV7>.card,.taskWorkspaceGridV7>.taskSecondaryColumnV7>.card{overflow:hidden;padding:23px 26px!important;background:#fcfaf6!important;border:1px solid #ded2c1!important;border-radius:16px!important;box-shadow:0 9px 24px rgba(5,20,35,.12)!important}
+.taskWorkspaceGridV7 .card h2{margin-bottom:10px;color:#122d44;font-size:19px;line-height:1.3}
+.taskWorkspaceGridV7 .card p{line-height:1.55}
+.taskWorkspaceGridV7 .simpleList{margin-top:12px}
+.taskWorkspaceGridV7 .simpleList>li{min-width:0;gap:15px;padding:13px 9px!important;border-bottom:1px solid #e6dbcc;overflow-wrap:anywhere}
+.taskWorkspaceGridV7 .simpleList>li:last-child{border-bottom:0}
+.taskWorkspaceGridV7 .taskStatePanelV4{border-left:4px solid var(--sl-gold)!important;background:linear-gradient(135deg,#fffaf1,#f3ede2)!important}
+.taskWorkspaceGridV7 .taskChecklistPanelV4{border-left:4px solid #6f97b1!important}
+.taskWorkspaceGridV7 .taskCommentsPanelV4{border-left:4px solid #5f9e87!important}
+.taskWorkspaceGridV7 .taskHierarchySection{border-left:4px solid var(--sl-gold)!important}
+.taskWorkspaceGridV7 .taskDependencySection{border-left:4px solid #6885a1!important}
+.taskWorkspaceGridV7 .taskEvidencePanelV4{border-left:4px solid #9a7b48!important}
+.taskWorkspaceGridV7 .taskStatePanelV4 .actions{display:flex;align-items:center;gap:11px}
+.taskWorkspaceGridV7 .taskStatePanelV4 .field{max-width:450px;flex:1 1 280px}
+.taskWorkspaceGridV7 .taskRelationIntro{margin-bottom:13px;padding-top:0}
+.taskWorkspaceGridV7 .taskRelationIntro p{color:var(--sl-muted)!important;font-size:12px}
+.taskWorkspaceGridV7 .taskSectionHeadingV4{margin-bottom:12px}
+.taskWorkspaceGridV7 .taskChatPanelV6 .chatSurface{margin:0}
+.skeletonVariant-task .skeletonBodyV6{grid-template-columns:minmax(0,1.55fr) minmax(290px,.85fr)}
+.taskEditGridV7{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+.taskEditGridV7>.card{max-width:none;height:100%;margin:0}
+.taskEditGridV7>.card:last-child:nth-child(odd){grid-column:1/-1}
+
+@media(max-width:1050px){
+  .taskDetailV4>.taskWorkspaceGridV7,.skeletonVariant-task .skeletonBodyV6{grid-template-columns:1fr}
+}
+
+@media(max-width:700px){
+  .equalHeightGrid>*,.clientMetrics>*,.dashboardMetrics>*,.clientCardGrid>*,.profileMiniGrid>*,.roleScopeGrid>*,.portfolioCards>*,.workspaceStats>*,.taskStatsV6>*,.requestsOverviewV6>*,.productivitySummary>*,.reportMetrics>*{height:auto}
+  .productivitySummary{grid-template-columns:1fr}
+  .taskWorkspaceGridV7>.taskPrimaryColumnV7>.card,.taskWorkspaceGridV7>.taskSecondaryColumnV7>.card{padding:18px!important}
+  .taskWorkspaceGridV7 .taskStatePanelV4 .actions{align-items:stretch;flex-direction:column}
+  .taskWorkspaceGridV7 .taskStatePanelV4 .field,.taskWorkspaceGridV7 .taskStatePanelV4 .btn{max-width:none;width:100%}
+  .taskEditGridV7{grid-template-columns:1fr}
+  .taskEditGridV7>.card:last-child:nth-child(odd){grid-column:auto}
+}

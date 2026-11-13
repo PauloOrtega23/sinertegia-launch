@@ -1,3 +1,5 @@
-export default function LoadingClients() {
-  return <div className="card" role="status">Cargando clientes…</div>;
+import { WorkspaceSkeleton } from "../components/workspace-skeleton";
+
+export default function Loading() {
+  return <WorkspaceSkeleton variant="directory" />;
 }

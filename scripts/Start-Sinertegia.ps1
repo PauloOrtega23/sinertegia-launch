@@ -6,10 +6,68 @@ $root = Split-Path -Parent $PSScriptRoot
 $apiDirectory = Join-Path $root 'apps\api'
 $webDirectory = Join-Path $root 'apps\web'
 $dockerEnv = Join-Path $root '.env.docker'
+$apiEnv = Join-Path $apiDirectory '.env'
+$webEnv = Join-Path $webDirectory '.env.local'
 
 function Fail([string]$Message) { throw $Message }
 function Require-Command([string]$Name) {
   if (-not (Get-Command $Name -ErrorAction SilentlyContinue)) { Fail "$Name no está instalado o no está disponible en PATH." }
+}
+function Get-DotEnvValue([string]$Path, [string]$Name) {
+  $escapedName = [Regex]::Escape($Name)
+  $line = Get-Content -LiteralPath $Path -Encoding UTF8 |
+    Where-Object { $_ -match "^\s*$escapedName\s*=" } |
+    Select-Object -Last 1
+  if (-not $line) { return '' }
+  $value = ($line -split '=', 2)[1].Trim()
+  return $value.Trim('"').Trim("'")
+}
+function Assert-EnvironmentConsistency {
+  $databaseUrl = Get-DotEnvValue $apiEnv 'DATABASE_URL'
+  $apiPortValue = Get-DotEnvValue $apiEnv 'PORT'
+  $apiBaseUrl = Get-DotEnvValue $webEnv 'API_BASE_URL'
+  $dockerDatabase = Get-DotEnvValue $dockerEnv 'POSTGRES_DB'
+  if (-not $databaseUrl -or -not $apiBaseUrl -or -not $dockerDatabase) {
+    Fail 'Faltan DATABASE_URL, API_BASE_URL o POSTGRES_DB en la configuración local.'
+  }
+  try { $database = [Uri]$databaseUrl } catch { Fail 'DATABASE_URL no tiene un formato válido.' }
+  try { $apiBase = [Uri]$apiBaseUrl } catch { Fail 'API_BASE_URL no tiene un formato válido.' }
+  $databaseName = $database.AbsolutePath.Trim('/')
+  $apiPort = if ($apiPortValue) { [int]$apiPortValue } else { 4000 }
+  if ($database.Host -notin @('localhost', '127.0.0.1') -or $database.Port -ne 5433 -or $databaseName -ne $dockerDatabase) {
+    Fail "La API no apunta al PostgreSQL local esperado (localhost:5433/$dockerDatabase). No se cambiará de base silenciosamente."
+  }
+  if ($apiPort -ne 4000 -or $apiBase.Host -notin @('localhost', '127.0.0.1') -or $apiBase.Port -ne $apiPort -or $apiBase.AbsolutePath.TrimEnd('/') -ne '/api/v1') {
+    Fail 'La Web y la API no coinciden con el destino local esperado (localhost:4000/api/v1). Revisa PORT y API_BASE_URL.'
+  }
+  Write-Host "[OK] Configuración coherente: PostgreSQL localhost:5433/$databaseName; API localhost:$apiPort" -ForegroundColor Green
+}
+function Assert-PrismaMigrationsCurrent {
+  Push-Location $apiDirectory
+  try {
+    $previousErrorActionPreference = $ErrorActionPreference
+    $hasNativePreference = $PSVersionTable.PSVersion.Major -ge 7
+    if ($hasNativePreference) { $previousNativePreference = $PSNativeCommandUseErrorActionPreference }
+    try {
+      $ErrorActionPreference = 'Continue'
+      if ($hasNativePreference) { $PSNativeCommandUseErrorActionPreference = $false }
+      $statusOutput = @(& npx.cmd prisma migrate status 2>&1)
+      $statusCode = $LASTEXITCODE
+    } finally {
+      if ($hasNativePreference) { $PSNativeCommandUseErrorActionPreference = $previousNativePreference }
+      $ErrorActionPreference = $previousErrorActionPreference
+    }
+  } finally { Pop-Location }
+  if ($statusCode -eq 0) {
+    Write-Host '[OK] Esquema Prisma y migraciones al día' -ForegroundColor Green
+    return
+  }
+  $pending = @($statusOutput | ForEach-Object { [string]$_ } | Where-Object { $_ -match '^\d{14}_[A-Za-z0-9_]+$' })
+  if ($pending.Count -gt 0) {
+    $databaseName = ([Uri](Get-DotEnvValue $apiEnv 'DATABASE_URL')).AbsolutePath.Trim('/')
+    Fail "La base local '$databaseName' tiene $($pending.Count) migración(es) pendiente(s): $($pending -join ', '). No se aplicaron automáticamente. Crea un respaldo y ejecuta 'cd apps/api; npx prisma migrate deploy'."
+  }
+  Fail 'No se pudo verificar el estado de migraciones. Ejecuta manualmente: cd apps/api; npx prisma migrate status'
 }
 function Test-TcpPort([int]$Port) {
   $client = [Net.Sockets.TcpClient]::new()
@@ -82,7 +140,7 @@ function Test-PostgreSqlReady {
 function Test-SinertegiaApi {
   for ($attempt = 1; $attempt -le 3; $attempt++) {
     try {
-      $response = Invoke-WebRequest -UseBasicParsing -Uri 'http://localhost:4000/api/v1/health' -TimeoutSec 5
+      $response = Invoke-WebRequest -UseBasicParsing -Uri 'http://localhost:4000/api/v1/health/ready' -TimeoutSec 5
       if ($response.StatusCode -eq 200) {
         $health = $response.Content | ConvertFrom-Json
         if ([string]::Equals([string]$health.status, 'ok', [StringComparison]::Ordinal) -and [string]::Equals([string]$health.service, 'sinertegia-api', [StringComparison]::Ordinal)) { return $true }
@@ -115,8 +173,9 @@ try {
   Require-Command npm
   Require-Command docker
   if (-not (Test-Path -LiteralPath $dockerEnv -PathType Leaf)) { Fail 'Falta .env.docker. Copia .env.docker.example y configura las credenciales locales existentes.' }
-  if (-not (Test-Path -LiteralPath (Join-Path $apiDirectory '.env') -PathType Leaf)) { Fail 'Falta apps\api\.env. Copia apps\api\.env.example y configura los secretos locales.' }
-  if (-not (Test-Path -LiteralPath (Join-Path $webDirectory '.env.local') -PathType Leaf)) { Fail 'Falta apps\web\.env.local. Copia apps\web\.env.example.' }
+  if (-not (Test-Path -LiteralPath $apiEnv -PathType Leaf)) { Fail 'Falta apps\api\.env. Copia apps\api\.env.example y configura los secretos locales.' }
+  if (-not (Test-Path -LiteralPath $webEnv -PathType Leaf)) { Fail 'Falta apps\web\.env.local. Copia apps\web\.env.example.' }
+  Assert-EnvironmentConsistency
 
   Start-DockerDesktopIfNeeded
   Write-Host '[OK] Docker Engine Linux disponible' -ForegroundColor Green
@@ -130,13 +189,14 @@ try {
   Write-Host '[INFO] Esperando a que PostgreSQL esté healthy...'
   Wait-Until { Test-PostgreSqlReady } 60 'PostgreSQL no quedó healthy. Ejecuta: docker compose logs db'
   Write-Host '[OK] PostgreSQL disponible' -ForegroundColor Green
+  Assert-PrismaMigrationsCurrent
 
   if (-not (Test-SinertegiaApi)) {
     if (Test-TcpPort 4000) { Fail 'El puerto 4000 está ocupado por un servicio que no es Sinertegia Launch API.' }
     Write-Host '[INFO] Iniciando API NestJS...'
     Start-Process -FilePath 'cmd.exe' -WorkingDirectory $apiDirectory -ArgumentList '/k', 'title Sinertegia Launch - API & npm run start:dev' | Out-Null
   } else { Write-Host '[INFO] API NestJS ya estaba disponible.' }
-  Wait-Until { Test-SinertegiaApi } 60 'La API no respondió correctamente en http://localhost:4000/api/v1/health. Revisa la ventana Sinertegia Launch - API.'
+  Wait-Until { Test-SinertegiaApi } 60 'La API o su esquema de base de datos no están disponibles. Revisa la ventana Sinertegia Launch - API y ejecuta prisma migrate status.'
   Write-Host '[OK] API NestJS disponible' -ForegroundColor Green
 
   if (-not (Test-SinertegiaWeb)) {

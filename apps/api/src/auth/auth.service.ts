@@ -18,7 +18,7 @@ export class AuthService {
     const session = this.issueSession(user.id);
     await this.prisma.sesion.create({ data: { id: session.id, usuarioId: user.id, refreshTokenHash: await argon2.hash(session.secret), expiresAt: session.expiresAt } });
     const roles = user.roles.map(item => item.rol.codigo);
-    return { accessToken: await this.jwt.signAsync({ sub: user.id, roles }), refreshToken: session.refreshToken, tokenType: "Bearer", expiresIn: 900, user: { id: user.id, nombre: user.nombre, correo: user.correo, roles } };
+    return { accessToken: await this.jwt.signAsync({ sub: user.id, roles }), refreshToken: session.refreshToken, tokenType: "Bearer", expiresIn: 900, user: { id: user.id, nombre: user.nombre, correo: user.correo, roles, puedeCrearProyectos: user.puedeCrearProyectos } };
   }
   async refresh(refreshToken: string) {
     const [id, secret] = refreshToken.split(".");
@@ -26,9 +26,18 @@ export class AuthService {
     const existing = await this.prisma.sesion.findUnique({ where: { id }, include: { usuario: { include: { roles: { include: { rol: true } } } } } });
     if (!existing || existing.revokedAt || existing.expiresAt <= new Date() || !existing.usuario.activo || !(await argon2.verify(existing.refreshTokenHash, secret))) throw new UnauthorizedException("Sesión no válida o expirada");
     const session = this.issueSession(existing.usuarioId);
-    await this.prisma.$transaction([this.prisma.sesion.update({ where: { id }, data: { revokedAt: new Date(), lastUsedAt: new Date() } }), this.prisma.sesion.create({ data: { id: session.id, usuarioId: existing.usuarioId, refreshTokenHash: await argon2.hash(session.secret), expiresAt: session.expiresAt } })]);
+    const refreshTokenHash = await argon2.hash(session.secret);
+    await this.prisma.$transaction(async tx => {
+      const now = new Date();
+      const consumed = await tx.sesion.updateMany({
+        where: { id, revokedAt: null, expiresAt: { gt: now } },
+        data: { revokedAt: now, lastUsedAt: now },
+      });
+      if (consumed.count !== 1) throw new UnauthorizedException("Sesión no válida o expirada");
+      await tx.sesion.create({ data: { id: session.id, usuarioId: existing.usuarioId, refreshTokenHash, expiresAt: session.expiresAt } });
+    });
     const roles = existing.usuario.roles.map(item => item.rol.codigo);
-    return { accessToken: await this.jwt.signAsync({ sub: existing.usuarioId, roles }), refreshToken: session.refreshToken, tokenType: "Bearer", expiresIn: 900 };
+    return { accessToken: await this.jwt.signAsync({ sub: existing.usuarioId, roles }), refreshToken: session.refreshToken, tokenType: "Bearer", expiresIn: 900, user: { id: existing.usuario.id, nombre: existing.usuario.nombre, correo: existing.usuario.correo, roles, puedeCrearProyectos: existing.usuario.puedeCrearProyectos } };
   }
   async logout(refreshToken: string) {
     const [id, secret] = refreshToken.split(".");

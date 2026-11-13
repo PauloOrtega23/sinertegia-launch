@@ -1,0 +1,20 @@
+import { Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Post, Req, UseGuards } from "@nestjs/common";
+import { Transform } from "class-transformer";
+import { IsNotEmpty, IsString, IsUUID, MaxLength } from "class-validator";
+import type { Request } from "express";
+import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
+import { AuditService } from "../audit.service";
+import { ClientAuthGuard, type ClientSession } from "../clients/client-auth.guard";
+import { PrismaService } from "../prisma.service";
+const trim=({value}:{value:unknown})=>typeof value==="string"?value.trim():value;
+class CreateClientRequestDto{@IsUUID()proyectoId!:string;@Transform(trim)@IsString()@IsNotEmpty()@MaxLength(160)titulo!:string;@Transform(trim)@IsString()@IsNotEmpty()@MaxLength(5000)descripcion!:string;}
+class ClientRequestCommentDto{@Transform(trim)@IsString()@IsNotEmpty()@MaxLength(5000)contenido!:string;}
+@ApiTags("client-requests")@ApiBearerAuth()@UseGuards(ClientAuthGuard)@Controller("client/requests")
+export class ClientRequestsController{
+  constructor(private readonly prisma:PrismaService,private readonly audit:AuditService){}
+  private async accessible(id:string,session:ClientSession){const item=await this.prisma.solicitud.findFirst({where:{id,cuentaCliente:{clienteId:session.clienteId}},include:{proyecto:{select:{responsableId:true}},asignadoA:{select:{id:true}}}});if(!item)throw new NotFoundException("Solicitud no encontrada");return item;}
+  @Get()async list(@Req()req:Request&{clientSession:ClientSession}){return{data:await this.prisma.solicitud.findMany({where:{cuentaCliente:{clienteId:req.clientSession.clienteId}},include:{proyecto:{select:{id:true,nombre:true}},asignadoA:{select:{id:true,nombre:true}},_count:{select:{comentarios:true}}},orderBy:{updatedAt:"desc"}})};}
+  @Post()async create(@Body()body:CreateClientRequestDto,@Req()req:Request&{clientSession:ClientSession}){const project=await this.prisma.proyecto.findFirst({where:{id:body.proyectoId,clienteId:req.clientSession.clienteId,archivedAt:null}});if(!project)throw new NotFoundException("Proyecto autorizado no encontrado");return this.prisma.$transaction(async tx=>{const item=await tx.solicitud.create({data:{proyectoId:body.proyectoId,cuentaClienteId:req.clientSession.accountId,titulo:body.titulo,descripcion:body.descripcion,estado:"PENDING"}});if(project.responsableId)await tx.notificacion.create({data:{destinatarioId:project.responsableId,tipo:"CLIENT_REQUEST_CREATED",titulo:"Nueva solicitud de cliente",mensaje:body.titulo,proyectoId:project.id,solicitudId:item.id}});await this.audit.record(undefined,"CREATE_CLIENT_REQUEST","Solicitud",item.id,{clienteId:req.clientSession.clienteId},tx);return item;});}
+  @Get(":id")async detail(@Param("id",new ParseUUIDPipe())id:string,@Req()req:Request&{clientSession:ClientSession}){await this.accessible(id,req.clientSession);return this.prisma.solicitud.findUnique({where:{id},include:{proyecto:{select:{id:true,nombre:true}},asignadoA:{select:{id:true,nombre:true}},comentarios:{include:{autorUsuario:{select:{nombre:true}},autorCuenta:{include:{contacto:{select:{nombre:true}}}}},orderBy:{createdAt:"asc"}}}});}
+  @Post(":id/comments")async comment(@Param("id",new ParseUUIDPipe())id:string,@Body()body:ClientRequestCommentDto,@Req()req:Request&{clientSession:ClientSession}){const item=await this.accessible(id,req.clientSession);return this.prisma.$transaction(async tx=>{const comment=await tx.solicitudComentario.create({data:{solicitudId:id,autorCuentaId:req.clientSession.accountId,contenido:body.contenido}});await tx.solicitud.update({where:{id},data:{updatedAt:new Date()}});const recipient=item.asignadoAId??item.proyecto.responsableId;if(recipient)await tx.notificacion.create({data:{destinatarioId:recipient,tipo:"CLIENT_REQUEST_COMMENT",titulo:"Respuesta del cliente",mensaje:body.contenido.slice(0,160),proyectoId:item.proyectoId,solicitudId:id}});await this.audit.record(undefined,"COMMENT_CLIENT_REQUEST","Solicitud",id,{clienteId:req.clientSession.clienteId},tx);return comment;});}
+}

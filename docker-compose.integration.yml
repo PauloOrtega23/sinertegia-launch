@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: sinertegia_test_only
       POSTGRES_DB: sinertegia_test
     ports:
-      - "55532:5432"
+      - "56532:5432"
     volumes:
       - sinertegia_clients_integration_data:/var/lib/postgresql/data
     healthcheck:

@@ -1,0 +1,130 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import test from "node:test";
+import * as argon2 from "argon2";
+import { PrismaService } from "../prisma.service";
+
+const database = process.env.TEST_DATABASE_URL;
+const api = process.env.TEST_API_BASE_URL;
+if (!database || !api) throw new Error("El entorno de integración aislado es obligatorio.");
+const db = new URL(database), base = new URL(api);
+if (!["localhost","127.0.0.1"].includes(db.hostname) || db.port !== "56532" || db.pathname !== "/sinertegia_test" ||
+    !["localhost","127.0.0.1"].includes(base.hostname) || base.port !== "4010")
+  throw new Error("Esta prueba solo admite la base de integración localhost:56532/sinertegia_test y API :4010.");
+process.env.DATABASE_URL = database;
+const get = (path: string, token: string) => fetch(`${api}/api/v1${path}`, { headers: { Authorization: `Bearer ${token}` } });
+const send = (method: string, path: string, body: unknown, token: string) => fetch(`${api}/api/v1${path}`, {
+  method, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(body),
+});
+
+test("HTTP Reuniones, Entregables y proyectos cliente: ACL A/B, publicación y aceptación", async () => {
+  const prisma = new PrismaService();
+  await prisma.$connect();
+  const suffix = randomUUID();
+  const userIds: string[] = [], companyIds: string[] = [], accountIds: string[] = [];
+  const projectIds: string[] = [], meetingIds: string[] = [], deliverableIds: string[] = [], fileIds: string[] = [];
+  const password = "Flow-test-only-2026!!";
+  try {
+    const role = await prisma.rol.upsert({where:{codigo:"ADMIN"},update:{},create:{codigo:"ADMIN",nombre:"Administrador"}});
+    const user = await prisma.usuario.create({data:{nombre:"Admin Flows",correo:`admin-flows-${suffix}@example.test`,passwordHash:await argon2.hash(password),roles:{create:{rolId:role.id}}}});
+    userIds.push(user.id);
+    const internalLogin = await fetch(`${api}/api/v1/auth/login`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({correo:user.correo,password})});
+    assert.equal(internalLogin.status,201);
+    const internalToken = (await internalLogin.json() as {accessToken:string}).accessToken;
+    const createCompany = async(label:string) => {
+      const client=await prisma.cliente.create({data:{nombre:`Empresa Flows ${label} ${suffix}`}});companyIds.push(client.id);
+      const correo=`${label.toLowerCase()}-${suffix}@example.test`;
+      const contact=await prisma.contactoCliente.create({data:{clienteId:client.id,nombre:`Contacto ${label}`,correo}});
+      const account=await prisma.cuentaCliente.create({data:{clienteId:client.id,contactoId:contact.id,passwordHash:await argon2.hash(password)}});accountIds.push(account.id);
+      const project=await prisma.proyecto.create({data:{nombre:`Proyecto ${label}`,clienteId:client.id,creadoPorId:user.id,estado:"ACTIVE"}});projectIds.push(project.id);
+      await prisma.proyectoMiembro.create({data:{proyectoId:project.id,usuarioId:user.id}});
+      await prisma.proyecto.update({where:{id:project.id},data:{responsableId:user.id}});
+      const login=await fetch(`${api}/api/v1/client-auth/login`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({clienteId:client.id,correo,password})});
+      assert.equal(login.status,201);
+      const token=(await login.json() as {accessToken:string}).accessToken;
+      return {client,project,token};
+    };
+    const A=await createCompany("A"),B=await createCompany("B");
+    const projects = await get("/client/projects",A.token);
+    assert.equal(projects.status,200);
+    const projectsBody=await projects.json() as {data:Array<{id:string;avancePorcentaje:number|null}>};
+    assert.ok(projectsBody.data.some(project=>project.id===A.project.id&&project.avancePorcentaje===null));
+    assert.equal(projectsBody.data.some(project=>project.id===B.project.id),false);
+    assert.equal((await get(`/client/projects/${B.project.id}`,A.token)).status,404);
+    assert.equal((await send("POST","/client/meetings",{proyectoId:B.project.id,titulo:"Cruce",inicio:"2026-12-10T10:00:00-06:00",fin:"2026-12-10T11:00:00-06:00"},A.token)).status,404);
+    const createdMeeting=await send("POST","/client/meetings",{proyectoId:A.project.id,titulo:"Reunión propuesta",inicio:"2026-12-10T10:00:00-06:00",fin:"2026-12-10T11:00:00-06:00"},A.token);
+    assert.equal(createdMeeting.status,201);
+    const meeting=await createdMeeting.json() as {id:string;estado:string};meetingIds.push(meeting.id);
+    assert.equal(meeting.estado,"PROPOSED");
+    assert.equal((await get(`/client/meetings/${meeting.id}`,B.token)).status,404);
+    const counter=await send("PATCH",`/meetings/${meeting.id}/respond`,{accion:"COUNTER",inicioAlternativo:"2026-12-11T10:00:00-06:00",finAlternativo:"2026-12-11T11:00:00-06:00"},internalToken);
+    assert.equal(counter.status,200);
+    assert.equal((await counter.json() as {estado:string}).estado,"COUNTERPROPOSED");
+    assert.equal((await send("POST",`/client/meetings/${meeting.id}/accept-alternative`,{},B.token)).status,404);
+    const accepted=await send("POST",`/client/meetings/${meeting.id}/accept-alternative`,{},A.token);
+    assert.equal(accepted.status,201);
+    assert.equal((await accepted.json() as {estado:string}).estado,"CONFIRMED");
+    assert.equal((await send("POST",`/client/meetings/${meeting.id}/accept-alternative`,{},A.token)).status,400);
+    const dashboard=await get("/dashboard",internalToken);
+    assert.equal(dashboard.status,200,"Dashboard debe consultar reuniones con el esquema migrado");
+    const dashboardBody=await dashboard.json() as {meetings:Array<{id:string}>};
+    assert.ok(dashboardBody.meetings.some(item=>item.id===meeting.id),"la reunión confirmada debe aparecer en el Dashboard");
+    const deliverableCreate=await send("POST","/deliverables",{projectId:A.project.id,nombre:"Revisión entregable"},internalToken);
+    assert.equal(deliverableCreate.status,201);
+    const deliverable=await deliverableCreate.json() as {id:string};deliverableIds.push(deliverable.id);
+    const versionCreate=await send("POST",`/deliverables/${deliverable.id}/versions`,{nombre:"entrega.txt",mimeType:"text/plain",contenidoBase64:Buffer.from("texto de prueba").toString("base64")},internalToken);
+    assert.equal(versionCreate.status,201);
+    const version=await versionCreate.json() as {id:string;archivo:{id:string}};fileIds.push(version.archivo.id);
+    assert.equal((await get(`/client/deliverables/${deliverable.id}`,A.token)).status,404,"versiones privadas no se publican por accidente");
+    assert.equal((await send("PATCH",`/deliverables/${deliverable.id}/versions/${version.id}/publish`,{},internalToken)).status,200);
+    assert.equal((await get(`/client/deliverables/${deliverable.id}`,B.token)).status,404,"otra empresa no consulta entregables publicados");
+    const clientDetail=await get(`/client/deliverables/${deliverable.id}`,A.token);
+    assert.equal(clientDetail.status,200);
+    const clientPayload=await clientDetail.json() as Record<string,unknown>;
+    assert.equal("tarea" in clientPayload,false,"la proyección Android no expone tareas internas");
+    assert.equal((await get(`/client/deliverables/${deliverable.id}/versions/${version.id}/download`,B.token)).status,404);
+    assert.equal((await get(`/client/deliverables/${deliverable.id}/versions/${version.id}/download`,A.token)).status,200);
+    assert.equal((await send("POST",`/client/deliverables/${deliverable.id}/versions/${version.id}/responses`,{decision:"APPROVE",comentario:"Conforme"},B.token)).status,404);
+    assert.equal((await send("POST",`/client/deliverables/${deliverable.id}/versions/${version.id}/responses`,{decision:"APPROVE",comentario:"Conforme"},A.token)).status,201);
+    assert.equal((await send("POST",`/deliverables/${deliverable.id}/versions/${version.id}/confirm`,{},internalToken)).status,201);
+    assert.equal((await send("POST",`/deliverables/${deliverable.id}/versions/${version.id}/confirm`,{},internalToken)).status,400);
+    assert.equal((await send("POST",`/client/deliverables/${deliverable.id}/versions/${version.id}/responses`,{decision:"CHANGES_REQUESTED"},A.token)).status,400);
+    const resetReq=await fetch(`${api}/api/v1/client-auth/password/forgot`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({clienteId:A.client.id,correo:`a-${suffix}@example.test`})});
+    assert.equal(resetReq.status,201);
+    const resetBody=await resetReq.json() as {accepted:boolean;testToken:string};
+    assert.equal(resetBody.accepted,true);
+    assert.ok(resetBody.testToken,"el token de prueba solo se expone en NODE_ENV=test");
+    const changedPassword="ChangedClientOnly2026!!";
+    const reset=await fetch(`${api}/api/v1/client-auth/password/reset`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:resetBody.testToken,password:changedPassword})});
+    assert.equal(reset.status,201);
+    assert.equal((await reset.json() as {reset:boolean}).reset,true);
+    assert.equal((await get("/client/projects",A.token)).status,401,"la recuperación invalida el JWT previo");
+    assert.equal((await get("/client/projects",B.token)).status,200,"el reseteo de A no revoca cuentas ajenas");
+    const loginAfter=await fetch(`${api}/api/v1/client-auth/login`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({clienteId:A.client.id,correo:`a-${suffix}@example.test`,password:changedPassword})});
+    assert.equal(loginAfter.status,201);
+    const newToken=(await loginAfter.json() as {accessToken:string}).accessToken;
+    assert.equal((await get("/client/projects",newToken)).status,200);
+    const replay=await fetch(`${api}/api/v1/client-auth/password/reset`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:resetBody.testToken,password:"ReplayAttempt2026!!"})});
+    assert.equal((await replay.json() as {reset:boolean}).reset,false);
+
+  } finally {
+    await prisma.auditoriaEvento.deleteMany({where:{OR:[{actorId:{in:userIds}},{entidadTipo:"Reunion",entidadId:{in:meetingIds}},{entidadTipo:"Entregable",entidadId:{in:deliverableIds}}]}});
+    await prisma.notificacion.deleteMany({where:{proyectoId:{in:projectIds}}});
+    await prisma.respuestaEntregable.deleteMany({where:{version:{entregableId:{in:deliverableIds}}}});
+    await prisma.entregableVersion.deleteMany({where:{entregableId:{in:deliverableIds}}});
+    await prisma.entregable.deleteMany({where:{id:{in:deliverableIds}}});
+    await prisma.archivo.deleteMany({where:{id:{in:fileIds}}});
+    await prisma.reunion.deleteMany({where:{id:{in:meetingIds}}});
+    await prisma.proyecto.updateMany({where:{id:{in:projectIds}},data:{responsableId:null}});
+    await prisma.proyectoMiembro.deleteMany({where:{proyectoId:{in:projectIds}}});
+    await prisma.proyecto.deleteMany({where:{id:{in:projectIds}}});
+    await prisma.recuperacionPasswordCliente.deleteMany({where:{cuentaId:{in:accountIds}}});
+    await prisma.cuentaCliente.deleteMany({where:{id:{in:accountIds}}});
+    await prisma.contactoCliente.deleteMany({where:{clienteId:{in:companyIds}}});
+    await prisma.cliente.deleteMany({where:{id:{in:companyIds}}});
+    await prisma.sesion.deleteMany({where:{usuarioId:{in:userIds}}});
+    await prisma.usuarioRol.deleteMany({where:{usuarioId:{in:userIds}}});
+    await prisma.usuario.deleteMany({where:{id:{in:userIds}}});
+    await prisma.$disconnect();
+  }
+});

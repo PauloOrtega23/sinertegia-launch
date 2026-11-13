@@ -1,6 +1,7 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards } from "@nestjs/common";
 import { Transform } from "class-transformer";
-import { IsBoolean, IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength } from "class-validator";
+import { IsBoolean, IsEmail, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from "class-validator";
+import { Type } from "class-transformer";
 import type { Request } from "express";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { AuditService } from "../audit.service";
@@ -26,6 +27,8 @@ export class ClientStatusDto { @IsBoolean() activo!: boolean; }
 export class ClientsQueryDto {
   @IsOptional() @IsString() @MaxLength(160) q?: string;
   @IsOptional() @IsIn(["true", "false"]) active?: "true" | "false";
+  @Type(() => Number) @IsOptional() @IsInt() @Min(1) page?: number;
+  @Type(() => Number) @IsOptional() @IsInt() @Min(1) @Max(100) pageSize?: number;
 }
 
 const adminOnly = (user: AuthUser) => {
@@ -39,7 +42,7 @@ export class ClientsController {
   private async findClient(id: string) {
     const item = await this.prisma.cliente.findUnique({
       where: { id },
-      include: { proyectos: { where: { archivedAt: null }, orderBy: { createdAt: "desc" } } },
+      include: { proyectos: { orderBy: { createdAt: "desc" } }, _count: { select: { contactos: { where: { activo: true } }, observaciones: true, archivos: true } } },
     });
     if (!item) throw new NotFoundException("Cliente no encontrado");
     return item;
@@ -51,7 +54,19 @@ export class ClientsController {
       ...(query.active === undefined ? {} : { activo: query.active === "true" }),
       ...(query.q ? { nombre: { contains: query.q, mode: "insensitive" as const } } : {}),
     };
-    return { data: await this.prisma.cliente.findMany({ where, orderBy: { nombre: "asc" }, take: 100 }) };
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? 20;
+    const [data, total] = await this.prisma.$transaction([
+      this.prisma.cliente.findMany({
+        where,
+        orderBy: { nombre: "asc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        include: { _count: { select: { contactos: { where: { activo: true } }, proyectos: true } } },
+      }),
+      this.prisma.cliente.count({ where }),
+    ]);
+    return { data, meta: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) } };
   }
 
   @Post()

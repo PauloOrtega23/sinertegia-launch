@@ -8,7 +8,7 @@ import { AuthGuard, type AuthUser } from "../auth/auth.guard";
 import { ClientsController, ClientsQueryDto, CreateClientDto, UpdateClientDto } from "./clients.controller";
 
 const clientId = "5f66f896-7b98-4c49-a624-08e8095cd606";
-const member: AuthUser = { id: "1f66f896-7b98-4c49-a624-08e8095cd606", nombre: "Integrante", correo: "member@example.test", roles: ["INTEGRANTE"] };
+const member: AuthUser = { id: "1f66f896-7b98-4c49-a624-08e8095cd606", nombre: "Integrante", correo: "member@example.test", roles: ["INTEGRANTE"], puedeCrearProyectos: false };
 const admin: AuthUser = { ...member, roles: ["ADMIN"] };
 const requestFor = (user: AuthUser) => ({ user }) as never;
 

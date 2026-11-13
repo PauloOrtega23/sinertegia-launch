@@ -1,0 +1,64 @@
+.tableSubline {
+  display: block;
+  margin-top: 0.28rem;
+  color: var(--ink-muted, #5f6e82);
+  font-size: 0.76rem;
+  font-weight: 500;
+}
+
+.requestUpdate,
+.requestComposer {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.requestUpdate {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+}
+
+.requestUpdate label,
+.requestComposer label {
+  display: grid;
+  gap: 0.42rem;
+  color: var(--ink-muted, #5f6e82);
+  font-size: 0.75rem;
+  font-weight: 750;
+}
+
+.requestUpdate select,
+.requestComposer textarea {
+  width: 100%;
+  border: 1px solid var(--warm-border, #d9d1c3);
+  border-radius: 10px;
+  background: var(--warm-input, #fbf9f5);
+  color: var(--ink, #0c203a);
+  font: inherit;
+}
+
+.requestUpdate select {
+  min-height: 42px;
+  padding: 0 0.75rem;
+}
+
+.requestComposer textarea {
+  min-height: 108px;
+  padding: 0.8rem;
+  resize: vertical;
+}
+
+.requestUpdate select:focus-visible,
+.requestComposer textarea:focus-visible {
+  outline: 3px solid rgb(212 168 78 / 28%);
+  border-color: var(--gold, #d4a84e);
+}
+
+.requestStatusPENDING { background: #f5e8c9; color: #765716; }
+.requestStatusIN_PROGRESS { background: #dbe8f5; color: #174d7e; }
+.requestStatusATTENDED { background: #dcebdd; color: #256033; }
+.requestStatusCANCELLED { background: #ece5e2; color: #755149; }
+
+@media (max-width: 760px) {
+  .requestUpdate { grid-template-columns: 1fr; }
+  .requestUpdate .btn { width: 100%; }
+}

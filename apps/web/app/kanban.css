@@ -1,0 +1,48 @@
+.kanbanHelp {
+  margin: 0 0 12px;
+  color: #aebdce;
+  font-size: 0.8rem;
+}
+
+.kanbanCard {
+  touch-action: none;
+  transition: transform 160ms ease, opacity 160ms ease, box-shadow 160ms ease;
+}
+
+.kanbanCard.grabbed {
+  opacity: 0.72;
+  transform: scale(0.985);
+  box-shadow: 0 0 0 2px #d4a84e, 0 14px 30px rgb(0 0 0 / 28%);
+}
+
+.kanbanControls {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid #d9d1c3;
+}
+
+.kanbanControls button {
+  min-height: 34px;
+  border: 1px solid #d9d1c3;
+  border-radius: 8px;
+  background: #fbf9f5;
+  color: #0c203a;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.kanbanControls button:hover:not(:disabled),
+.kanbanControls button:focus-visible {
+  border-color: #d4a84e;
+  outline: 2px solid rgb(212 168 78 / 24%);
+}
+
+.kanbanControls button:disabled { cursor: not-allowed; opacity: 0.45; }
+
+@media (prefers-reduced-motion: reduce) {
+  .kanbanCard { transition: none; }
+}
