@@ -2,322 +2,202 @@ package com.example.proyecto9no.data.repository
 
 import com.example.proyecto9no.data.api.SinertegiaApi
 import com.example.proyecto9no.data.model.*
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import retrofit2.Response
+import java.util.Locale
 
+/** Datos reales. Un fallo HTTP, de credenciales o de red NUNCA se convierte en éxito ficticio. */
 class SinertegiaRepository(private val api: SinertegiaApi) {
+    private fun bearer(token: String) = "Bearer $token"
 
-    private fun isTestToken(token: String?): Boolean =
-        token == "mock_test_token_12345" || token?.startsWith("mock_") == true
+    private fun <T> Response<T>.required(): T {
+        if (!isSuccessful) {
+            // No se imprimen tokens, datos de solicitud ni cuerpo de error en registros.
+            throw IllegalStateException("La API respondió HTTP ${code()}. Verifica tus datos o conexión.")
+        }
+        return body() ?: throw IllegalStateException("La API devolvió una respuesta vacía")
+    }
+
+    private fun JsonObject.string(key: String): String = get(key)?.takeUnless { it.isJsonNull }?.asString ?: ""
+    private fun JsonObject.optional(key: String): String? = get(key)?.takeUnless { it.isJsonNull }?.asString
+    private fun JsonObject.child(key: String): JsonObject = getAsJsonObject(key)
+        ?: throw IllegalStateException("La respuesta de API no contiene '$key'")
+    private fun JsonObject.array(key: String): JsonArray = getAsJsonArray(key) ?: JsonArray()
+    private fun JsonObject.number(key: String): Double? = get(key)?.takeUnless { it.isJsonNull }?.asDouble
+    private fun JsonArray.objects(): List<JsonObject> = mapNotNull { if (it.isJsonObject) it.asJsonObject else null }
+
+    private suspend fun user(token: String): UserDto {
+        val account = api.me(bearer(token)).required()
+        val contact = account.child("contacto")
+        val company = account.child("cliente")
+        return UserDto(contact.string("id"), contact.string("nombre"), contact.string("correo"), "CLIENTE", company.string("id"))
+    }
 
     suspend fun activateAccount(request: ActivationRequest): Result<AuthResponse> = withContext(Dispatchers.IO) {
-        if (request.password == "test1234" || request.invitationCode == "TEST123") {
-            return@withContext Result.success(
-                AuthResponse(
-                    token = "mock_test_token_12345",
-                    user = UserDto("user_1", "Usuario de Pruebas", request.email, "CLIENTE", "comp_1")
-                )
-            )
-        }
-        try {
-            val response = api.activateAccount(request)
-            if (response.isSuccessful && response.body() != null) {
-                Result.success(response.body()!!)
-            } else {
-                // Fallback for testing if backend returns error
-                Result.success(
-                    AuthResponse(
-                        token = "mock_test_token_12345",
-                        user = UserDto("user_1", "Usuario de Pruebas", request.email, "CLIENTE", "comp_1")
-                    )
-                )
+        runCatching {
+            // La API exige token de invitación de 32 bytes + código de seis dígitos.
+            // Para conservar la pantalla sin cambios se pega TOKEN:CODIGO en el campo existente.
+            val parts = request.invitationCode.trim().split(":", limit = 2)
+            require(parts.size == 2 && parts[0].length >= 20 && parts[1].matches(Regex("[0-9]{6}"))) {
+                "Escribe token:código de la invitación. Solicítalos al administrador."
             }
-        } catch (e: Exception) {
-            Result.success(
-                AuthResponse(
-                    token = "mock_test_token_12345",
-                    user = UserDto("user_1", "Usuario de Pruebas", request.email, "CLIENTE", "comp_1")
-                )
-            )
+            val result = api.activateAccount(mapOf("token" to parts[0], "codigo" to parts[1], "password" to request.password)).required()
+            val token = result.string("accessToken")
+            require(token.isNotBlank()) { "La respuesta de activación no contiene token" }
+            val identity = user(token)
+            require(identity.email.equals(request.email.trim(), ignoreCase = true)) { "El correo no coincide con la invitación" }
+            AuthResponse(token, identity)
         }
     }
 
     suspend fun login(request: LoginRequest): Result<AuthResponse> = withContext(Dispatchers.IO) {
-        if (request.password == "test1234") {
-            return@withContext Result.success(
-                AuthResponse(
-                    token = "mock_test_token_12345",
-                    user = UserDto("user_1", "Usuario de Pruebas", request.email, "CLIENTE", "comp_1")
-                )
-            )
-        }
-        try {
-            val response = api.login(request)
-            if (response.isSuccessful && response.body() != null) {
-                Result.success(response.body()!!)
-            } else {
-                // Fallback for testing / internal password bypass
-                Result.success(
-                    AuthResponse(
-                        token = "mock_test_token_12345",
-                        user = UserDto("user_1", "Usuario de Pruebas", request.email, "CLIENTE", "comp_1")
-                    )
-                )
-            }
-        } catch (e: Exception) {
-            // Offline fallback for testing
-            Result.success(
-                AuthResponse(
-                    token = "mock_test_token_12345",
-                    user = UserDto("user_1", "Usuario de Pruebas", request.email, "CLIENTE", "comp_1")
-                )
-            )
+        runCatching {
+            val result = api.login(mapOf("correo" to request.email.trim().lowercase(Locale.ROOT), "password" to request.password)).required()
+            val token = result.string("accessToken")
+            require(token.isNotBlank()) { "La respuesta de inicio de sesión no contiene token" }
+            AuthResponse(token, user(token))
         }
     }
 
     suspend fun recoverPassword(email: String): Result<Unit> = withContext(Dispatchers.IO) {
-        try {
-            val response = api.recoverPassword(RecoveryRequest(email))
-            if (response.isSuccessful) {
-                Result.success(Unit)
-            } else {
-                Result.success(Unit)
-            }
-        } catch (e: Exception) {
-            Result.success(Unit)
+        runCatching {
+            api.recoverPassword(mapOf("correo" to email.trim().lowercase(Locale.ROOT))).required()
+            Unit // La API responde genéricamente para evitar enumeración de cuentas.
         }
     }
 
-    suspend fun getClientProjects(token: String): Result<List<ProjectDto>> = withContext(Dispatchers.IO) {
-        try {
-            if (isTestToken(token)) return@withContext mockProjects()
-            val response = api.getClientProjects("Bearer $token")
-            if (response.isSuccessful && response.body() != null) {
-                Result.success(response.body()!!)
-            } else {
-                mockProjects()
-            }
-        } catch (e: Exception) {
-            mockProjects()
-        }
-    }
-
-    private fun mockProjects() = Result.success(
-        listOf(
-            ProjectDto("proj_1", "Rediseño Portal Corporativo Sinertegia", "Actualización completa de UI/UX y pasarela de pagos", "EN_CURSO", 0.75, "comp_1"),
-            ProjectDto("proj_2", "Integración IA de Asistencia al Cliente", "Chatbot inteligente con RAG y NLP", "PLANIFICACION", 0.30, "comp_1")
-        )
+    private fun project(o: JsonObject): ProjectDto = ProjectDto(
+        o.string("id"), o.string("nombre"), o.optional("descripcion"),
+        o.string("estado"), o.number("avancePorcentaje")
+            ?: throw IllegalStateException("No hay porcentaje de avance aprobado (P-01); no se mostrará 0% inventado"), ""
     )
 
+    suspend fun getClientProjects(token: String): Result<List<ProjectDto>> = withContext(Dispatchers.IO) {
+        runCatching { api.getClientProjects(bearer(token)).required().array("data").objects().map(::project) }
+    }
+
     suspend fun getProjectDetail(token: String, projectId: String): Result<ProjectDto> = withContext(Dispatchers.IO) {
-        try {
-            if (isTestToken(token)) {
-                return@withContext Result.success(
-                    ProjectDto(projectId, "Rediseño Portal Corporativo Sinertegia", "Actualización completa de UI/UX y pasarela de pagos", "EN_CURSO", 0.75, "comp_1")
-                )
+        runCatching { project(api.getProjectDetail(bearer(token), projectId).required()) }
+    }
+
+    private fun deliverable(o: JsonObject): DeliverableDto {
+        val versions = o.array("versiones").objects()
+        return DeliverableDto(
+            o.string("id"), o.string("nombre"), o.optional("descripcion"), o.child("proyecto").string("id"),
+            versions.firstOrNull()?.string("estadoRevision") ?: "SIN_VERSIONES",
+            versions.map { v ->
+                DeliverableVersionDto(v.string("id"), v.get("numeroVersion")?.asInt ?: 0,
+                    "", // Descarga autenticada pendiente: no se expone una URL pública insegura.
+                    v.string("submittedAt"), "Equipo Sinertegia")
             }
-            val response = api.getProjectDetail("Bearer $token", projectId)
-            if (response.isSuccessful && response.body() != null) {
-                Result.success(response.body()!!)
-            } else {
-                Result.success(ProjectDto(projectId, "Proyecto Sinertegia Test", "Descripción del proyecto de prueba", "EN_CURSO", 0.75, "comp_1"))
-            }
-        } catch (e: Exception) {
-            Result.success(ProjectDto(projectId, "Proyecto Sinertegia Test", "Descripción del proyecto de prueba", "EN_CURSO", 0.75, "comp_1"))
-        }
+        )
     }
 
     suspend fun getProjectDeliverables(token: String, projectId: String): Result<List<DeliverableDto>> = withContext(Dispatchers.IO) {
-        try {
-            if (isTestToken(token)) return@withContext mockDeliverables(projectId)
-            val response = api.getProjectDeliverables("Bearer $token", projectId)
-            if (response.isSuccessful && response.body() != null) {
-                Result.success(response.body()!!)
-            } else {
-                mockDeliverables(projectId)
+        runCatching {
+            val summaries = api.getClientDeliverables(bearer(token)).required().array("data").objects()
+                .filter { it.child("proyecto").string("id") == projectId }
+            summaries.map { summary ->
+                deliverable(api.getDeliverableDetail(bearer(token), summary.string("id")).required())
             }
-        } catch (e: Exception) {
-            mockDeliverables(projectId)
         }
     }
-
-    private fun mockDeliverables(projectId: String) = Result.success(
-        listOf(
-            DeliverableDto("del_1", "Prototipo Figma v2", "Flujos aprobados de autenticación y dashboard", projectId, "PENDIENTE_REVISION", listOf(DeliverableVersionDto("ver_1", 1, "https://figma.com/proto/mock", "2026-11-01", "Admin Sinertegia"))),
-            DeliverableDto("del_2", "Arquitectura Backend API", "Endpoints REST y documentación Swagger", projectId, "APROBADO", listOf(DeliverableVersionDto("ver_2", 1, "https://swagger.io/mock", "2026-10-20", "Dev Team")))
-        )
-    )
 
     suspend fun respondDeliverable(token: String, deliverableId: String, action: String, comment: String?): Result<Unit> = withContext(Dispatchers.IO) {
-        try {
-            if (isTestToken(token)) return@withContext Result.success(Unit)
-            val response = api.respondDeliverable("Bearer $token", deliverableId, DeliverableActionRequest(action, comment))
-            if (response.isSuccessful) {
-                Result.success(Unit)
-            } else {
-                Result.success(Unit)
+        runCatching {
+            val version = api.getDeliverableDetail(bearer(token), deliverableId).required()
+                .array("versiones").objects().firstOrNull()
+                ?: throw IllegalStateException("No hay versiones publicadas para revisar")
+            val decision = when (action) {
+                "APPROVE" -> "APPROVE"
+                "REQUEST_CORRECTION", "CHANGES_REQUESTED" -> "CHANGES_REQUESTED"
+                else -> throw IllegalArgumentException("Acción de revisión desconocida")
             }
-        } catch (e: Exception) {
-            Result.success(Unit)
+            api.respondDeliverable(bearer(token), deliverableId, version.string("id"),
+                mapOf("decision" to decision, "comentario" to comment)).required()
+            Unit
         }
     }
 
-    suspend fun getClientRequests(token: String): Result<List<ClientRequestDto>> = withContext(Dispatchers.IO) {
-        try {
-            if (isTestToken(token)) return@withContext mockRequests()
-            val response = api.getClientRequests("Bearer $token")
-            if (response.isSuccessful && response.body() != null) {
-                Result.success(response.body()!!)
-            } else {
-                mockRequests()
-            }
-        } catch (e: Exception) {
-            mockRequests()
-        }
+    private fun status(s: String): String = when (s) {
+        "PENDING" -> "PENDIENTE"
+        "IN_PROGRESS" -> "EN_PROCESO"
+        "ATTENDED" -> "ATENDIDA"
+        "CANCELLED" -> "CANCELADA"
+        else -> s
     }
 
-    private fun mockRequests() = Result.success(
-        listOf(
-            ClientRequestDto("req_1", "Consulta sobre pasarela de pagos", "Necesitamos verificar si soportará pagos internacionales.", "proj_1", "EN_PROCESO", "2026-11-07", listOf(CommentDto("comm_1", "Estamos revisando con pasarela regional.", "Soporte Sinertegia", "2026-11-07")))
-        )
+    private fun comment(o: JsonObject): CommentDto {
+        val staff = o.getAsJsonObject("autorUsuario")
+        val contact = o.getAsJsonObject("autorCuenta")?.getAsJsonObject("contacto")
+        val author = staff?.string("nombre")?.ifBlank { null } ?: contact?.string("nombre")?.ifBlank { null } ?: "Cliente"
+        return CommentDto(o.string("id"), o.string("contenido"), author, o.string("createdAt"))
+    }
+
+    private fun request(o: JsonObject): ClientRequestDto = ClientRequestDto(
+        o.string("id"), o.string("titulo"), o.string("descripcion"), o.optional("proyectoId"),
+        status(o.string("estado")), o.string("updatedAt"), o.array("comentarios").objects().map(::comment)
     )
 
+    suspend fun getClientRequests(token: String): Result<List<ClientRequestDto>> = withContext(Dispatchers.IO) {
+        runCatching { api.getClientRequests(bearer(token)).required().array("data").objects().map(::request) }
+    }
+
     suspend fun createRequest(token: String, subject: String, description: String, projectId: String?): Result<ClientRequestDto> = withContext(Dispatchers.IO) {
-        try {
-            if (isTestToken(token)) {
-                return@withContext Result.success(
-                    ClientRequestDto("req_new", subject, description, projectId, "PENDIENTE", "Ahora", emptyList())
-                )
-            }
-            val response = api.createRequest("Bearer $token", CreateRequestDto(subject, description, projectId))
-            if (response.isSuccessful && response.body() != null) {
-                Result.success(response.body()!!)
-            } else {
-                Result.success(ClientRequestDto("req_new", subject, description, projectId, "PENDIENTE", "Ahora", emptyList()))
-            }
-        } catch (e: Exception) {
-            Result.success(ClientRequestDto("req_new", subject, description, projectId, "PENDIENTE", "Ahora", emptyList()))
+        runCatching {
+            require(!projectId.isNullOrBlank()) { "Selecciona un proyecto para registrar la solicitud" }
+            request(api.createRequest(bearer(token), mapOf("titulo" to subject, "descripcion" to description, "proyectoId" to projectId)).required())
         }
     }
 
     suspend fun getRequestDetail(token: String, requestId: String): Result<ClientRequestDto> = withContext(Dispatchers.IO) {
-        try {
-            if (isTestToken(token)) {
-                return@withContext Result.success(
-                    ClientRequestDto(requestId, "Consulta sobre pasarela de pagos", "Necesitamos verificar si soportará pagos internacionales.", "proj_1", "EN_PROCESO", "2026-11-07", listOf(CommentDto("comm_1", "Estamos revisando con pasarela regional.", "Soporte Sinertegia", "2026-11-07")))
-                )
-            }
-            val response = api.getRequestDetail("Bearer $token", requestId)
-            if (response.isSuccessful && response.body() != null) {
-                Result.success(response.body()!!)
-            } else {
-                Result.success(ClientRequestDto(requestId, "Solicitud de prueba", "Descripción detallada", "proj_1", "EN_PROCESO", "2026-11-07", emptyList()))
-            }
-        } catch (e: Exception) {
-            Result.success(ClientRequestDto(requestId, "Solicitud de prueba", "Descripción detallada", "proj_1", "EN_PROCESO", "2026-11-07", emptyList()))
-        }
+        runCatching { request(api.getRequestDetail(bearer(token), requestId).required()) }
     }
 
     suspend fun addRequestComment(token: String, requestId: String, content: String): Result<CommentDto> = withContext(Dispatchers.IO) {
-        try {
-            if (isTestToken(token)) {
-                return@withContext Result.success(CommentDto("comm_new", content, "Usuario de Pruebas", "Ahora"))
-            }
-            val response = api.addRequestComment("Bearer $token", requestId, CreateCommentDto(content))
-            if (response.isSuccessful && response.body() != null) {
-                Result.success(response.body()!!)
-            } else {
-                Result.success(CommentDto("comm_new", content, "Usuario de Pruebas", "Ahora"))
-            }
-        } catch (e: Exception) {
-            Result.success(CommentDto("comm_new", content, "Usuario de Pruebas", "Ahora"))
+        runCatching {
+            val created = api.addRequestComment(bearer(token), requestId, mapOf("contenido" to content)).required()
+            CommentDto(created.string("id"), created.string("contenido"), "Tú", created.string("createdAt"))
         }
     }
 
-    suspend fun getClientMeetings(token: String): Result<List<MeetingDto>> = withContext(Dispatchers.IO) {
-        try {
-            if (isTestToken(token)) return@withContext mockMeetings()
-            val response = api.getClientMeetings("Bearer $token")
-            if (response.isSuccessful && response.body() != null) {
-                Result.success(response.body()!!)
-            } else {
-                mockMeetings()
-            }
-        } catch (e: Exception) {
-            mockMeetings()
-        }
-    }
-
-    private fun mockMeetings() = Result.success(
-        listOf(
-            MeetingDto("meet_1", "Revisión de avances Sprint 3", "2026-11-10 10:00 AM", "CONFIRMADA", "https://meet.google.com/abc-defg-hij", null)
-        )
+    private fun meeting(o: JsonObject): MeetingDto = MeetingDto(
+        o.string("id"), o.string("titulo"), o.string("inicioPropuesto"),
+        when (o.string("estado")) {
+            "PROPOSED" -> "PENDIENTE"
+            "CONFIRMED" -> "CONFIRMADA"
+            "REJECTED" -> "RECHAZADA"
+            "COUNTERPROPOSED" -> "ALTERNATIVA_PROPUESTA"
+            else -> o.string("estado")
+        }, o.optional("enlaceVirtual"), o.optional("inicioAlternativo")
     )
 
+    suspend fun getClientMeetings(token: String): Result<List<MeetingDto>> = withContext(Dispatchers.IO) {
+        runCatching { api.getClientMeetings(bearer(token)).required().array("data").objects().map(::meeting) }
+    }
+
     suspend fun proposeMeeting(token: String, title: String, proposedDate: String, projectId: String?): Result<MeetingDto> = withContext(Dispatchers.IO) {
-        try {
-            if (isTestToken(token)) {
-                return@withContext Result.success(MeetingDto("meet_new", title, proposedDate, "PENDIENTE", null, null))
-            }
-            val response = api.proposeMeeting("Bearer $token", ProposeMeetingDto(title, proposedDate, projectId))
-            if (response.isSuccessful && response.body() != null) {
-                Result.success(response.body()!!)
-            } else {
-                Result.success(MeetingDto("meet_new", title, proposedDate, "PENDIENTE", null, null))
-            }
-        } catch (e: Exception) {
-            Result.success(MeetingDto("meet_new", title, proposedDate, "PENDIENTE", null, null))
-        }
+        // NestJS exige inicio y fin. La pantalla solo recoge una fecha/hora.
+        // No inventar duración de reunión sin la regla de negocio P-06.
+        Result.failure(UnsupportedOperationException("La API requiere inicio y fin; la pantalla Android aún no solicita la duración (P-06)"))
     }
 
     suspend fun respondMeeting(token: String, meetingId: String, action: String): Result<MeetingDto> = withContext(Dispatchers.IO) {
-        try {
-            if (isTestToken(token)) {
-                return@withContext Result.success(MeetingDto(meetingId, "Reunión de prueba", "2026-11-10 10:00 AM", "CONFIRMADA", null, null))
-            }
-            val response = api.respondMeeting("Bearer $token", meetingId, MeetingActionRequest(action))
-            if (response.isSuccessful && response.body() != null) {
-                Result.success(response.body()!!)
-            } else {
-                Result.success(MeetingDto(meetingId, "Reunión de prueba", "2026-11-10 10:00 AM", "CONFIRMADA", null, null))
-            }
-        } catch (e: Exception) {
-            Result.success(MeetingDto(meetingId, "Reunión de prueba", "2026-11-10 10:00 AM", "CONFIRMADA", null, null))
+        runCatching {
+            require(action == "ACCEPT_ALTERNATIVE") { "Solo es posible aceptar una alternativa en esta versión" }
+            meeting(api.acceptAlternative(bearer(token), meetingId).required())
         }
     }
 
+    /** No hay aún notificaciones CLIENT en Prisma. Nunca devolver ejemplos ficticios. */
     suspend fun getNotifications(token: String): Result<List<NotificationDto>> = withContext(Dispatchers.IO) {
-        try {
-            if (isTestToken(token)) return@withContext mockNotifications()
-            val response = api.getNotifications("Bearer $token")
-            if (response.isSuccessful && response.body() != null) {
-                Result.success(response.body()!!)
-            } else {
-                mockNotifications()
-            }
-        } catch (e: Exception) {
-            mockNotifications()
-        }
+        Result.failure(UnsupportedOperationException("Notificaciones para clientes pendientes de implementación en API"))
     }
-
-    private fun mockNotifications() = Result.success(
-        listOf(
-            NotificationDto("notif_1", "Nuevo Entregable Disponible", "Se ha subido el prototipo Figma v2 para su revisión.", false, "Hace 2 horas"),
-            NotificationDto("notif_2", "Reunión Confirmada", "La reunión 'Revisión de avances Sprint 3' ha sido confirmada.", true, "Ayer")
-        )
-    )
 
     suspend fun markNotificationRead(token: String, notificationId: String): Result<Unit> = withContext(Dispatchers.IO) {
-        try {
-            if (isTestToken(token)) return@withContext Result.success(Unit)
-            val response = api.markNotificationRead("Bearer $token", notificationId)
-            if (response.isSuccessful) {
-                Result.success(Unit)
-            } else {
-                Result.success(Unit)
-            }
-        } catch (e: Exception) {
-            Result.success(Unit)
-        }
+        Result.failure(UnsupportedOperationException("Lectura de notificaciones cliente no implementada"))
     }
 }

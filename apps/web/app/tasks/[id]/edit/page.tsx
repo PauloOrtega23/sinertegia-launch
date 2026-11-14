@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { AppShell } from "../../../components/app-shell";
 import { PageHeader } from "../../../components/page-header";
 import { ApiError, getAllTasks, getMe, getProject, getTask } from "../../../../lib/api";
@@ -14,7 +14,7 @@ const isoDay = (value:string|null|undefined) => value?.slice(0,10) ?? "";
 export default async function EditTaskPage({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{message?:string;error?:string}>}) {
   const [{id},query,user] = await Promise.all([params,searchParams,getMe()]);
   let task;
-  try { task = await getTask(id); } catch (error) { if (error instanceof ApiError && [403, 404].includes(error.status)) notFound(); throw error; }
+  try { task = await getTask(id); } catch (error) { if (error instanceof ApiError && [403, 404].includes(error.status)) redirect(`/tasks?error=${encodeURIComponent("La tarea solicitada no está disponible.")}`); throw error; }
   const isAdmin=user.roles.includes("ADMIN");
   const isResponsible=task.responsableMiembro?.usuario.id===user.id;
   const isProjectResponsible=task.proyecto.responsableId===user.id;

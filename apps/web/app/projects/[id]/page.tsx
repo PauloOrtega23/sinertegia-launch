@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import { AppShell } from "../../components/app-shell";
 import { UiIcon } from "../../components/ui-icon";
 import { ApiError, getAllTasks, getMe, getProject, getReports, getUserOptions, type Task } from "../../../lib/api";
@@ -59,7 +59,7 @@ function Gantt({ projectId, tasks, projectStart, projectEnd, canPlan }: { projec
 
 export default async function ProjectDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; message?: string; error?: string }> }) {
   const [{ id }, query, user] = await Promise.all([params, searchParams, getMe()]);
-  let project; try { project = await getProject(id); } catch (error) { if (error instanceof ApiError && error.status === 404) notFound(); throw error; }
+  let project; try { project = await getProject(id); } catch (error) { if (error instanceof ApiError && [403, 404].includes(error.status)) redirect(`/projects?error=${encodeURIComponent("El proyecto solicitado no está disponible.")}`); throw error; }
   const isAdmin = user.roles.includes("ADMIN"); const isResponsible = project.responsableMiembro?.usuario.id === user.id; const tab: Tab = tabs.some(([value]) => value === query.tab) ? query.tab as Tab : "tasks";
   const [firstTaskPage, options] = await Promise.all([getAllTasks({ projectId: id, pageSize: 100 }), isAdmin ? getUserOptions() : Promise.resolve({ data: [] })]);
   const tasks=[...firstTaskPage.data];

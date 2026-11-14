@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import { AppShell } from "../../components/app-shell";
 import { EqualHeightGrid } from "../../components/equal-height-grid";
 import { UiIcon } from "../../components/ui-icon";
@@ -41,9 +41,10 @@ export default async function TaskDetailPage({
   } catch (error) {
     // A non-member must not be able to distinguish an existing task from a
     // missing one. The API intentionally answers 403 for project outsiders;
-    // render the same not-found boundary used for an unknown task instead of
-    // presenting a misleading infrastructure error.
-    if (error instanceof ApiError && [403, 404].includes(error.status)) notFound();
+    // both cases return to the authorized list with the same generic message.
+    if (error instanceof ApiError && [403, 404].includes(error.status)) {
+      redirect(`/tasks?error=${encodeURIComponent("La tarea solicitada no está disponible.")}`);
+    }
     throw error;
   }
   const canEdit = user.roles.includes("ADMIN") || task.responsableMiembro?.usuario.id === user.id || task.proyecto.responsableId === user.id;

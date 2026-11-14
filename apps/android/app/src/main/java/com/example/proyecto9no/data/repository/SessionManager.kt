@@ -6,7 +6,8 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 
 class SessionManager(context: Context) {
-    private val prefs: SharedPreferences = try {
+    // Fallo cerrado: nunca persiste JWT en SharedPreferences sin cifrar.
+    private val prefs: SharedPreferences = run {
         val masterKey = MasterKey.Builder(context)
             .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
             .build()
@@ -17,9 +18,6 @@ class SessionManager(context: Context) {
             EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
         )
-    } catch (e: Exception) {
-        // Fallback for emulators/environments where EncryptedSharedPreferences fails
-        context.getSharedPreferences("sinertegia_secure_prefs", Context.MODE_PRIVATE)
     }
 
     companion object {

@@ -12,11 +12,22 @@ const trim = ({value}:{value:unknown}) => typeof value==="string"?value.trim():v
 const hash=(token:string)=>createHash("sha256").update(token).digest("hex");
 const generic={accepted:true,message:"Si la cuenta existe y el servicio está habilitado, recibirás instrucciones."};
 class ForgotClientDto { @IsUUID() clienteId!:string; @Transform(trim) @IsEmail() @MaxLength(160) correo!:string; }
+class MobileForgotDto { @Transform(trim) @IsEmail() @MaxLength(160) correo!:string; }
 class ResetClientDto { @IsString() @MinLength(30) token!:string; @IsString() @MinLength(12) @MaxLength(128) password!:string; }
 
 @ApiTags("client-auth") @Controller("client-auth/password")
 export class ClientPasswordRecoveryController {
   constructor(private readonly prisma:PrismaService,private readonly delivery:PasswordResetDeliveryService,private readonly audit:AuditService){}
+  /** No exige clienteId en Android; solo envía si el correo identifica exactamente una cuenta. */
+  @Post("mobile-forgot")
+  async mobileForgot(@Body()body:MobileForgotDto) {
+    const contacts = await this.prisma.contactoCliente.findMany({
+      where: { correo:body.correo.toLowerCase(), activo:true, cliente:{ activo:true }, cuenta:{ is:{ activo:true } } },
+      select: { clienteId:true }, take:2,
+    });
+    if (contacts.length !== 1) return generic;
+    return this.forgot({ clienteId: contacts[0].clienteId, correo: body.correo });
+  }
   @Post("forgot")
   async forgot(@Body()body:ForgotClientDto){
     const contact=await this.prisma.contactoCliente.findFirst({where:{clienteId:body.clienteId,correo:body.correo.toLowerCase(),activo:true,cliente:{activo:true}},include:{cuenta:true}});

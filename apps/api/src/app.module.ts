@@ -34,10 +34,11 @@ import { MeetingsController, ClientMeetingsController } from "./meetings/meeting
 import { ClientDeliverablesController } from "./deliverables/client-deliverables.controller";
 import { ClientProjectsController } from "./clients/client-projects.controller";
 import { ClientPasswordRecoveryController } from "./clients/client-password-recovery.controller";
+import { ClientMobileAuthController } from "./mobile/client-mobile-auth.controller";
 
 @Module({
   imports: [JwtModule.register({ secret: process.env.JWT_SECRET ?? "", signOptions: { expiresIn: "15m" } })],
-  controllers: [HealthController, AuthController, PasswordRecoveryController, ClientsController, ClientManagementController, ClientAuthController, ClientSessionController, ProjectsController, TasksController, TaskCollaborationController, DashboardController, UsersController, ChatController, ProductivityController, AgendaController, NotificationsController, RequestsController, ClientRequestsController, ReportsController, DeliverablesController, MeetingsController, ClientMeetingsController, ClientDeliverablesController, ClientProjectsController, ClientPasswordRecoveryController],
+  controllers: [HealthController, AuthController, PasswordRecoveryController, ClientsController, ClientManagementController, ClientAuthController, ClientMobileAuthController, ClientSessionController, ProjectsController, TasksController, TaskCollaborationController, DashboardController, UsersController, ChatController, ProductivityController, AgendaController, NotificationsController, RequestsController, ClientRequestsController, ReportsController, DeliverablesController, MeetingsController, ClientMeetingsController, ClientDeliverablesController, ClientProjectsController, ClientPasswordRecoveryController],
   providers: [PrismaService, AuthService, AuthGuard, AuditService, ClientFileStorageService, ClientAuthGuard, ChatService, ChatGateway, ReportsService, PasswordResetDeliveryService],
 })
 export class AppModule {}

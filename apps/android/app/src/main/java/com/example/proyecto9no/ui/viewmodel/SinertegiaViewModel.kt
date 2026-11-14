@@ -133,17 +133,17 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
         val token = sessionManager.authToken ?: return
         viewModelScope.launch {
             // Load projects
-            repository.getClientProjects(token).onSuccess { list ->
-                _projects.value = list
-            }
+            repository.getClientProjects(token)
+                .onSuccess { list -> _projects.value = list }
+                .onFailure { _errorMessage.value = "Proyectos: ${it.message ?: "Error de API"}" }
             // Load requests
-            repository.getClientRequests(token).onSuccess { list ->
-                _requests.value = list
-            }
+            repository.getClientRequests(token)
+                .onSuccess { list -> _requests.value = list }
+                .onFailure { if (_errorMessage.value == null) _errorMessage.value = "Solicitudes: ${it.message ?: "Error de API"}" }
             // Load meetings
-            repository.getClientMeetings(token).onSuccess { list ->
-                _meetings.value = list
-            }
+            repository.getClientMeetings(token)
+                .onSuccess { list -> _meetings.value = list }
+                .onFailure { if (_errorMessage.value == null) _errorMessage.value = "Reuniones: ${it.message ?: "Error de API"}" }
             // Load notifications
             repository.getNotifications(token).onSuccess { list ->
                 _notifications.value = list
@@ -154,12 +154,12 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
     fun loadProjectDetail(projectId: String) {
         val token = sessionManager.authToken ?: return
         viewModelScope.launch {
-            repository.getProjectDetail(token, projectId).onSuccess { proj ->
-                _selectedProject.value = proj
-            }
-            repository.getProjectDeliverables(token, projectId).onSuccess { dels ->
-                _deliverables.value = dels
-            }
+            repository.getProjectDetail(token, projectId)
+                .onSuccess { proj -> _selectedProject.value = proj }
+                .onFailure { _errorMessage.value = it.message ?: "Error al obtener el proyecto" }
+            repository.getProjectDeliverables(token, projectId)
+                .onSuccess { dels -> _deliverables.value = dels }
+                .onFailure { _errorMessage.value = it.message ?: "Error al obtener entregables" }
         }
     }
 
@@ -198,9 +198,9 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
     fun loadRequestDetail(requestId: String) {
         val token = sessionManager.authToken ?: return
         viewModelScope.launch {
-            repository.getRequestDetail(token, requestId).onSuccess { req ->
-                _selectedRequest.value = req
-            }
+            repository.getRequestDetail(token, requestId)
+                .onSuccess { req -> _selectedRequest.value = req }
+                .onFailure { _errorMessage.value = it.message ?: "Error al obtener la solicitud" }
         }
     }
 
