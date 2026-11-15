@@ -1,5 +1,7 @@
 package com.example.proyecto9no.data.model
 
+import com.google.gson.annotations.SerializedName
+
 data class ActivationRequest(
     val invitationCode: String,
     val email: String,
@@ -7,66 +9,91 @@ data class ActivationRequest(
 )
 
 data class LoginRequest(
-    val email: String,
-    val password: String
-)
+    @SerializedName("correo") val correo: String = "",
+    @SerializedName("email") val email: String = "",
+    val password: String = ""
+) {
+    companion object {
+        fun create(email: String, password: String): LoginRequest {
+            return LoginRequest(correo = email, email = email, password = password)
+        }
+    }
+}
 
 data class AuthResponse(
-    val token: String,
-    val user: UserDto
-)
+    @SerializedName("accessToken") val accessToken: String = "",
+    @SerializedName("token") val tokenField: String = "",
+    @SerializedName("user") val userField: UserDto? = null,
+    @SerializedName("client") val clientField: UserDto? = null,
+    @SerializedName("contact") val contactField: UserDto? = null
+) {
+    val token: String get() = if (accessToken.isNotBlank()) accessToken else tokenField
+    val user: UserDto get() = userField ?: clientField ?: contactField ?: UserDto()
+}
 
 data class UserDto(
-    val id: String,
-    val name: String,
-    val email: String,
-    val role: String,
-    val companyId: String?
-)
+    @SerializedName("id") val id: String = "",
+    @SerializedName("name") val name: String = "",
+    @SerializedName("fullName") val fullName: String = "",
+    @SerializedName("email") val email: String = "",
+    @SerializedName("role") val role: String = "CLIENTE",
+    @SerializedName("companyId") val companyId: String = "",
+    @SerializedName("company_id") val company_id: String = ""
+) {
+    val resolvedName: String get() = if (name.isNotBlank()) name else fullName
+    val resolvedCompanyId: String get() = if (companyId.isNotBlank()) companyId else company_id
+}
 
 data class RecoveryRequest(
-    val email: String
-)
+    @SerializedName("correo") val correo: String = "",
+    @SerializedName("email") val email: String = ""
+) {
+    companion object {
+        fun create(email: String): RecoveryRequest {
+            return RecoveryRequest(correo = email, email = email)
+        }
+    }
+}
 
 data class ProjectDto(
-    val id: String,
-    val name: String,
-    val description: String?,
-    val status: String,
-    val progress: Double,
-    val companyId: String
+    @SerializedName("id") val id: String = "",
+    @SerializedName("name") val name: String = "Proyecto",
+    @SerializedName("description") val description: String? = null,
+    @SerializedName("status") val status: String = "EN_CURSO",
+    @SerializedName("progress") val progress: Double = 0.0,
+    @SerializedName("companyId") val companyId: String = ""
 )
 
 data class DeliverableDto(
-    val id: String,
-    val title: String,
-    val description: String?,
-    val projectId: String,
-    val status: String,
-    val versions: List<DeliverableVersionDto>
+    @SerializedName("id") val id: String = "",
+    @SerializedName("title") val title: String = "Entregable",
+    @SerializedName("description") val description: String? = null,
+    @SerializedName("projectId") val projectId: String = "",
+    @SerializedName("status") val status: String = "PENDIENTE",
+    @SerializedName("versions") val versions: List<DeliverableVersionDto> = emptyList()
 )
 
 data class DeliverableVersionDto(
-    val id: String,
-    val versionNumber: Int,
-    val fileUrl: String,
-    val createdAt: String,
-    val createdBy: String
+    @SerializedName("id") val id: String = "",
+    @SerializedName("versionNumber") val versionNumber: Int = 1,
+    @SerializedName("fileUrl") val fileUrl: String = "",
+    @SerializedName("createdAt") val createdAt: String = "",
+    @SerializedName("createdBy") val createdBy: String = ""
 )
 
 data class DeliverableActionRequest(
-    val action: String, // "APPROVE" or "REQUEST_CORRECTION"
+    val action: String,
     val comment: String?
 )
 
 data class ClientRequestDto(
-    val id: String,
-    val subject: String,
-    val description: String,
-    val projectId: String?,
-    val status: String, // PENDIENTE, EN_PROCESO, ATENDIDA, CANCELADA
-    val updatedAt: String,
-    val comments: List<CommentDto>
+    @SerializedName("id") val id: String = "",
+    @SerializedName("subject") val subject: String = "Solicitud",
+    @SerializedName("description") val description: String = "",
+    @SerializedName("projectId") val projectId: String? = null,
+    @SerializedName("status") val status: String = "PENDIENTE",
+    @SerializedName("updatedAt") val updatedAt: String = "",
+    @SerializedName("comments") val comments: List<CommentDto> = emptyList()
 )
 
 data class CreateRequestDto(
@@ -76,10 +103,10 @@ data class CreateRequestDto(
 )
 
 data class CommentDto(
-    val id: String,
-    val content: String,
-    val authorName: String,
-    val createdAt: String
+    @SerializedName("id") val id: String = "",
+    @SerializedName("content") val content: String = "",
+    @SerializedName("authorName") val authorName: String = "Usuario",
+    @SerializedName("createdAt") val createdAt: String = ""
 )
 
 data class CreateCommentDto(
@@ -87,12 +114,12 @@ data class CreateCommentDto(
 )
 
 data class MeetingDto(
-    val id: String,
-    val title: String,
-    val proposedDate: String,
-    val status: String, // PENDIENTE, CONFIRMADA, RECHAZADA, ALTERNATIVA_PROPUESTA
-    val virtualLink: String?,
-    val alternativeDate: String?
+    @SerializedName("id") val id: String = "",
+    @SerializedName("title") val title: String = "Reunión",
+    @SerializedName("proposedDate") val proposedDate: String = "",
+    @SerializedName("status") val status: String = "PENDIENTE",
+    @SerializedName("virtualLink") val virtualLink: String? = null,
+    @SerializedName("alternativeDate") val alternativeDate: String? = null
 )
 
 data class ProposeMeetingDto(
@@ -102,13 +129,13 @@ data class ProposeMeetingDto(
 )
 
 data class MeetingActionRequest(
-    val action: String // "ACCEPT_ALTERNATIVE" or "ACCEPT", "REJECT"
+    val action: String
 )
 
 data class NotificationDto(
-    val id: String,
-    val title: String,
-    val message: String,
-    val isRead: Boolean,
-    val createdAt: String
+    @SerializedName("id") val id: String = "",
+    @SerializedName("title") val title: String = "Notificación",
+    @SerializedName("message") val message: String = "",
+    @SerializedName("isRead") val isRead: Boolean = false,
+    @SerializedName("createdAt") val createdAt: String = ""
 )

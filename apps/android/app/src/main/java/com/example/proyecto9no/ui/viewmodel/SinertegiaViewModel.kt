@@ -90,7 +90,7 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             _isLoading.value = true
             clearMessages()
-            val result = repository.login(LoginRequest(email, pass))
+            val result = repository.login(LoginRequest.create(email, pass))
             _isLoading.value = false
             if (result.isSuccess) {
                 val res = result.getOrNull()!!

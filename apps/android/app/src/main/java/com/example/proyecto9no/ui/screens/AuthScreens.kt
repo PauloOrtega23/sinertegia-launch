@@ -2,24 +2,32 @@ package com.example.proyecto9no.ui.screens
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.proyecto9no.R
 import com.example.proyecto9no.ui.theme.*
 import com.example.proyecto9no.ui.viewmodel.SinertegiaViewModel
 
@@ -31,46 +39,86 @@ fun AuthRootScreen(
     var isActivationMode by remember { mutableStateOf(false) }
     var isRecoveryMode by remember { mutableStateOf(false) }
 
-    val gradientBrush = Brush.verticalGradient(
-        colors = listOf(
-            CorporateGradientStart,
-            CorporateGradientMid,
-            CorporateGradientEnd
-        )
-    )
-
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(gradientBrush),
+            .background(Canvas),
         contentAlignment = Alignment.Center
     ) {
+        // Top Institutional Gradient Background
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Navy900, Navy800, Canvas),
+                        startY = 0f,
+                        endY = 1000f
+                    )
+                )
+        )
+
+        // Top Brand Header
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 24.dp, vertical = 48.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Top
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Gold500.copy(alpha = 0.2f),
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp),
+                            tint = Color.Unspecified
+                        )
+                    }
+                }
+                Column {
+                    Text(
+                        "SINERTEGIA LAUNCH",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Gold500,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.5.sp
+                    )
+                    Text(
+                        "Portal Exclusivo de Clientes",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SinertegiaWhite.copy(alpha = 0.8f)
+                    )
+                }
+            }
+        }
+
+        // Animated Content Container
         AnimatedContent(
             targetState = Triple(isRecoveryMode, isActivationMode, viewModel),
             transitionSpec = {
-                (fadeIn(animationSpec = tween(300)) + scaleIn(initialScale = 0.92f, animationSpec = tween(300))) togetherWith
-                        (fadeOut(animationSpec = tween(300)) + scaleOut(targetScale = 1.08f, animationSpec = tween(300)))
+                (fadeIn(animationSpec = tween(300)) + scaleIn(initialScale = 0.95f, animationSpec = tween(300))) togetherWith
+                        (fadeOut(animationSpec = tween(300)) + scaleOut(targetScale = 1.05f, animationSpec = tween(300)))
             },
-            label = "AuthAnimation"
+            label = "AuthTransition",
+            modifier = Modifier.fillMaxSize()
         ) { (recovery, activation, vm) ->
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(24.dp),
+                    .padding(horizontal = 24.dp, vertical = 100.dp),
                 contentAlignment = Alignment.Center
             ) {
                 if (recovery) {
-                    RecoveryScreen(
-                        viewModel = vm,
-                        onBack = { isRecoveryMode = false }
-                    )
+                    RecoveryScreen(viewModel = vm, onBack = { isRecoveryMode = false })
                 } else if (activation) {
-                    ActivationScreen(
-                        viewModel = vm,
-                        onSuccess = { onLoggedIn() },
-                        onSwitchToLogin = { isActivationMode = false }
-                    )
+                    ActivationScreen(viewModel = vm, onSuccess = { onLoggedIn() }, onSwitchToLogin = { isActivationMode = false })
                 } else {
                     LoginScreen(
                         viewModel = vm,
@@ -97,102 +145,155 @@ fun LoginScreen(
     val successMessage by viewModel.successMessage.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
 
-    Column(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .shadow(elevation = 12.dp, shape = RoundedCornerShape(24.dp)),
+        color = Surface,
+        shape = RoundedCornerShape(24.dp),
+        border = BorderStroke(1.dp, Border)
     ) {
-        Surface(
-            modifier = Modifier.size(80.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = Color.White.copy(alpha = 0.15f)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(28.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Default.BusinessCenter,
-                    contentDescription = null,
-                    modifier = Modifier.size(42.dp),
-                    tint = Color.White
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Navy900,
+                modifier = Modifier.size(56.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                        contentDescription = null,
+                        modifier = Modifier.size(36.dp),
+                        tint = Color.Unspecified
+                    )
+                }
+            }
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    "Iniciar Sesión",
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = Ink
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "Portal Exclusivo de Clientes",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Muted
                 )
             }
-        }
-        Spacer(modifier = Modifier.height(20.dp))
-        Text("Sinertegia Launch", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = Color.White)
-        Text("Portal Exclusivo de Clientes", style = MaterialTheme.typography.titleMedium, color = Color(0xFF93C5FD))
-        Spacer(modifier = Modifier.height(32.dp))
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)),
-            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
-        ) {
-            Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("Iniciar Sesión", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Spacer(modifier = Modifier.height(4.dp))
 
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text("Correo electrónico", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = Ink)
                 OutlinedTextField(
                     value = email,
                     onValueChange = { email = it },
-                    label = { Text("Correo electrónico") },
+                    placeholder = { Text("cliente@empresa.com", color = Muted) },
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = Navy900) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Navy900,
+                        unfocusedBorderColor = Border,
+                        focusedContainerColor = SinertegiaWhite,
+                        unfocusedContainerColor = SinertegiaWhite
+                    )
                 )
+            }
 
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text("Contraseña", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = Ink)
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text("Contraseña") },
+                    placeholder = { Text("••••••••", color = Muted) },
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = Navy900) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Navy900,
+                        unfocusedBorderColor = Border,
+                        focusedContainerColor = SinertegiaWhite,
+                        unfocusedContainerColor = SinertegiaWhite
+                    )
                 )
+            }
 
-                if (errorMessage != null) {
-                    Text(errorMessage!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
+            if (errorMessage != null) {
+                Text(
+                    text = errorMessage!!,
+                    color = Error,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium
+                )
+            }
 
-                if (successMessage != null) {
-                    Text(successMessage!!, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
-                }
+            if (successMessage != null) {
+                Text(
+                    text = successMessage!!,
+                    color = Success,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium
+                )
+            }
 
-                Button(
-                    onClick = {
-                        viewModel.login(email, password) { success ->
-                            if (success) onSuccess()
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                    enabled = !isLoading && email.isNotBlank() && password.isNotBlank(),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    if (isLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), color = Color.White)
-                    else Text("Ingresar al Portal", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                }
+            Spacer(modifier = Modifier.height(8.dp))
 
-                Button(
-                    onClick = {
-                        viewModel.login(email.ifBlank { "test@sinertegia.com" }, "test1234") { success ->
-                            if (success) onSuccess()
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().height(46.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Icon(Icons.Default.VpnKey, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Acceso Rápido de Pruebas (test1234)", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Button(
+                onClick = {
+                    viewModel.login(email, password) { success ->
+                        if (success) onSuccess()
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Navy900)
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp), color = SinertegiaWhite)
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("Ingresar al Portal", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = SinertegiaWhite)
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = Gold500, modifier = Modifier.size(18.dp))
+                    }
                 }
             }
-        }
 
-        Spacer(modifier = Modifier.height(16.dp))
-        TextButton(onClick = onSwitchToActivation) {
-            Text("¿Tiene una invitación? Activar cuenta", color = Color.White, fontWeight = FontWeight.Medium)
-        }
-        TextButton(onClick = onSwitchToRecovery) {
-            Text("¿Olvidó su contraseña?", color = Color.White.copy(alpha = 0.8f))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = onSwitchToActivation) {
+                    Text("¿Tiene invitación?", color = Navy900, fontWeight = FontWeight.SemiBold)
+                }
+                TextButton(onClick = onSwitchToRecovery) {
+                    Text("¿Olvidó contraseña?", color = Muted)
+                }
+            }
         }
     }
 }
@@ -209,75 +310,161 @@ fun ActivationScreen(
     val errorMessage by viewModel.errorMessage.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
 
-    Column(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .shadow(elevation = 12.dp, shape = RoundedCornerShape(24.dp)),
+        color = Surface,
+        shape = RoundedCornerShape(24.dp),
+        border = BorderStroke(1.dp, Border)
     ) {
-        Text("Activación de Cuenta", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White)
-        Text("Ingrese el código de invitación (24 horas)", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF93C5FD))
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)),
-            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(28.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("Nuevo Registro", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Navy900,
+                modifier = Modifier.size(56.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                        contentDescription = null,
+                        modifier = Modifier.size(36.dp),
+                        tint = Color.Unspecified
+                    )
+                }
+            }
 
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    "Activación de Cuenta",
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = Ink
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "Código de invitación (Vigencia 24 horas)",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Muted
+                )
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text("Código de Invitación", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = Ink)
                 OutlinedTextField(
                     value = code,
                     onValueChange = { code = it },
-                    label = { Text("Código de Invitación") },
+                    placeholder = { Text("SINER-XXXX", color = Muted) },
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Default.VpnKey, contentDescription = null, tint = Navy900) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Navy900,
+                        unfocusedBorderColor = Border,
+                        focusedContainerColor = SinertegiaWhite,
+                        unfocusedContainerColor = SinertegiaWhite
+                    )
                 )
+            }
 
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text("Correo electrónico", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = Ink)
                 OutlinedTextField(
                     value = email,
                     onValueChange = { email = it },
-                    label = { Text("Correo electrónico") },
+                    placeholder = { Text("cliente@empresa.com", color = Muted) },
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = Navy900) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Navy900,
+                        unfocusedBorderColor = Border,
+                        focusedContainerColor = SinertegiaWhite,
+                        unfocusedContainerColor = SinertegiaWhite
+                    )
                 )
+            }
 
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text("Nueva Contraseña", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = Ink)
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text("Nueva Contraseña") },
+                    placeholder = { Text("••••••••", color = Muted) },
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = Navy900) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Navy900,
+                        unfocusedBorderColor = Border,
+                        focusedContainerColor = SinertegiaWhite,
+                        unfocusedContainerColor = SinertegiaWhite
+                    )
                 )
+            }
 
-                if (errorMessage != null) {
-                    Text(errorMessage!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
+            if (errorMessage != null) {
+                Text(
+                    text = errorMessage!!,
+                    color = Error,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium
+                )
+            }
 
-                Button(
-                    onClick = {
-                        viewModel.activateAccount(code, email, password) { success ->
-                            if (success) onSuccess()
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                    enabled = !isLoading && code.isNotBlank() && email.isNotBlank() && password.isNotBlank(),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    if (isLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), color = Color.White)
-                    else Text("Activar y Entrar", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Button(
+                onClick = {
+                    viewModel.activateAccount(code, email, password) { success ->
+                        if (success) onSuccess()
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Navy900)
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp), color = SinertegiaWhite)
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("Activar y Entrar", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = SinertegiaWhite)
+                        Icon(Icons.Default.Check, contentDescription = null, tint = Gold500, modifier = Modifier.size(18.dp))
+                    }
                 }
             }
-        }
 
-        Spacer(modifier = Modifier.height(16.dp))
-        TextButton(onClick = onSwitchToLogin) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
-            Spacer(modifier = Modifier.width(4.dp))
-            Text("Volver al inicio de sesión", color = Color.White)
+            TextButton(onClick = onSwitchToLogin) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(16.dp), tint = Navy900)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Volver al inicio de sesión", color = Navy900, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }
@@ -292,57 +479,110 @@ fun RecoveryScreen(
     val errorMessage by viewModel.errorMessage.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
 
-    Column(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .shadow(elevation = 12.dp, shape = RoundedCornerShape(24.dp)),
+        color = Surface,
+        shape = RoundedCornerShape(24.dp),
+        border = BorderStroke(1.dp, Border)
     ) {
-        Text("Recuperar Contraseña", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White)
-        Text("Enlace temporal a su correo registrado", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF93C5FD))
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)),
-            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(28.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("Restablecer Acceso", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Navy900,
+                modifier = Modifier.size(56.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                        contentDescription = null,
+                        modifier = Modifier.size(36.dp),
+                        tint = Color.Unspecified
+                    )
+                }
+            }
 
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    "Recuperar Acceso",
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = Ink
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "Enlace temporal a su correo registrado",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Muted
+                )
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text("Correo electrónico", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = Ink)
                 OutlinedTextField(
                     value = email,
                     onValueChange = { email = it },
-                    label = { Text("Correo electrónico") },
+                    placeholder = { Text("cliente@empresa.com", color = Muted) },
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = Navy900) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Navy900,
+                        unfocusedBorderColor = Border,
+                        focusedContainerColor = SinertegiaWhite,
+                        unfocusedContainerColor = SinertegiaWhite
+                    )
                 )
+            }
 
-                if (successMessage != null) {
-                    Text(successMessage!!, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
-                }
-                if (errorMessage != null) {
-                    Text(errorMessage!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
+            if (successMessage != null) {
+                Text(successMessage!!, color = Success, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+            }
+            if (errorMessage != null) {
+                Text(errorMessage!!, color = Error, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+            }
 
-                Button(
-                    onClick = { viewModel.recoverPassword(email) },
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                    enabled = !isLoading && email.isNotBlank(),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    if (isLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), color = Color.White)
-                    else Text("Enviar Enlace Temporal", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Button(
+                onClick = { viewModel.recoverPassword(email) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Navy900)
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp), color = SinertegiaWhite)
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("Enviar Enlace Temporal", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = SinertegiaWhite)
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = Gold500, modifier = Modifier.size(18.dp))
+                    }
                 }
             }
-        }
 
-        Spacer(modifier = Modifier.height(16.dp))
-        TextButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
-            Spacer(modifier = Modifier.width(4.dp))
-            Text("Volver", color = Color.White)
+            TextButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(16.dp), tint = Navy900)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Volver", color = Navy900, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }

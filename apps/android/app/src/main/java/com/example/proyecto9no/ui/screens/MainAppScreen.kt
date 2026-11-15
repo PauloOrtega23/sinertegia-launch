@@ -2,15 +2,20 @@ package com.example.proyecto9no.ui.screens
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -24,8 +29,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.proyecto9no.R
 import com.example.proyecto9no.data.model.*
+import com.example.proyecto9no.ui.theme.*
 import com.example.proyecto9no.ui.viewmodel.SinertegiaViewModel
+import androidx.compose.ui.res.painterResource
 
 sealed class Screen(val route: String, val title: String, val icon: ImageVector) {
     object Home : Screen("home", "Inicio", Icons.Default.Home)
@@ -65,18 +73,31 @@ fun MainAppScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        text = when {
-                            showNotifications -> "Notificaciones"
-                            showAccount -> "Mi Cuenta"
-                            selectedProjectId != null -> "Detalle de Proyecto"
-                            selectedRequestId != null -> "Detalle de Solicitud"
-                            showCreateRequest -> "Nueva Solicitud"
-                            showProposeMeeting -> "Proponer Reunión"
-                            else -> currentTab.title
-                        },
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        if (selectedProjectId == null && selectedRequestId == null && !showCreateRequest && !showProposeMeeting && !showNotifications && !showAccount) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                                contentDescription = null,
+                                modifier = Modifier.size(28.dp),
+                                tint = Color.Unspecified
+                            )
+                        }
+                        Text(
+                            text = when {
+                                showNotifications -> "Notificaciones"
+                                showAccount -> "Mi Cuenta"
+                                selectedProjectId != null -> "Detalle de Proyecto"
+                                selectedRequestId != null -> "Detalle de Solicitud"
+                                showCreateRequest -> "Nueva Solicitud"
+                                showProposeMeeting -> "Proponer Reunión"
+                                else -> currentTab.title
+                            },
+                              fontWeight = FontWeight.Bold
+                        )
+                    }
                 },
                 navigationIcon = {
                     if (selectedProjectId != null || selectedRequestId != null || showCreateRequest || showProposeMeeting || showNotifications || showAccount) {
@@ -110,15 +131,17 @@ fun MainAppScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    containerColor = Surface,
+                    titleContentColor = Ink,
+                    actionIconContentColor = Navy900,
+                    navigationIconContentColor = Navy900
                 )
             )
         },
         bottomBar = {
             if (selectedProjectId == null && selectedRequestId == null && !showCreateRequest && !showProposeMeeting && !showNotifications && !showAccount) {
                 NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = Navy900,
                     tonalElevation = 8.dp
                 ) {
                     val items = listOf(Screen.Home, Screen.Projects, Screen.Meetings, Screen.Requests)
@@ -127,7 +150,14 @@ fun MainAppScreen(
                             icon = { Icon(screen.icon, contentDescription = screen.title) },
                             label = { Text(screen.title, fontSize = 11.sp, fontWeight = FontWeight.Medium) },
                             selected = currentTab == screen,
-                            onClick = { currentTab = screen }
+                            onClick = { currentTab = screen },
+                            colors = NavigationBarItemDefaults.colors(
+                                indicatorColor = Color.Transparent,
+                                selectedIconColor = Gold500,
+                                selectedTextColor = Gold500,
+                                unselectedIconColor = Muted,
+                                unselectedTextColor = Muted
+                            )
                         )
                     }
                 }
@@ -278,57 +308,229 @@ fun HomeScreen(
     onProjectClick: (String) -> Unit,
     onNavigateTab: (Screen) -> Unit
 ) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+    var isLoaded by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        isLoaded = true
+    }
+
+    val avgProgress = if (projects.isNotEmpty()) {
+        projects.map { it.progress }.average().toFloat()
+    } else {
+        0.75f
+    }
+
+    val animatedProgress by animateFloatAsState(
+        targetValue = if (isLoaded) avgProgress else 0f,
+        animationSpec = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
+        label = "ProgressAnimation"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Canvas)
     ) {
-        item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary),
-                modifier = Modifier.fillMaxWidth()
+        // 1. Top Institutional Header Background (Navy900) - ~30% height
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(260.dp)
+                .background(Navy900)
+                .padding(horizontal = 24.dp, vertical = 24.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "PORTAL CORPORATIVO",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Gold500,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.5.sp
+                )
+                Text(
+                    "Resumen Ejecutivo",
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = SinertegiaWhite,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "Sinertegia Launch · Clientes",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = SinertegiaWhite.copy(alpha = 0.7f)
+                )
+            }
+        }
+
+        // 2. Main Overlapping Content Container (Surface white, rounded top corners 32.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = 150.dp)
+                .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+                .background(Surface)
+        ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 20.dp),
+                contentPadding = PaddingValues(top = 28.dp, bottom = 100.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
-                Column(modifier = Modifier.padding(20.dp)) {
-                    Text("Bienvenido al Portal Sinertegia", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimary)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text("Gestión y seguimiento exclusivo para clientes corporativos.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f))
-                }
-            }
-        }
+                // Animated Circular Progress Card (Protruding / Overlapping)
+                item {
+                    val cardAlpha by animateFloatAsState(
+                        targetValue = if (isLoaded) 1f else 0f,
+                        animationSpec = tween(600, delayMillis = 100),
+                        label = "CardFade"
+                    )
+                    val cardOffsetY by animateFloatAsState(
+                        targetValue = if (isLoaded) 0f else 40f,
+                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+                        label = "CardSlide"
+                    )
 
-        item {
-            Text("Resumen Ejecutivo", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MetricCard("Proyectos", "${projects.size}", Icons.Default.FolderSpecial, Modifier.weight(1f)) {
-                    onNavigateTab(Screen.Projects)
-                }
-                MetricCard("Reuniones", "${meetings.size}", Icons.Default.Event, Modifier.weight(1f)) {
-                    onNavigateTab(Screen.Meetings)
-                }
-                MetricCard("Solicitudes", "${requests.size}", Icons.Default.SupportAgent, Modifier.weight(1f)) {
-                    onNavigateTab(Screen.Requests)
-                }
-            }
-        }
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer(alpha = cardAlpha, translationY = cardOffsetY),
+                        colors = CardDefaults.cardColors(containerColor = Surface),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                        shape = RoundedCornerShape(20.dp),
+                        border = BorderStroke(1.dp, Border)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(20.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Avance Global", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Ink)
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text("Desempeño de proyectos activos", style = MaterialTheme.typography.bodySmall, color = Muted)
+                                Spacer(modifier = Modifier.height(14.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                                    Column {
+                                        Text("${projects.size}", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = Navy900)
+                                        Text("Proyectos", style = MaterialTheme.typography.labelSmall, color = Muted)
+                                    }
+                                    Column {
+                                        Text("${(animatedProgress * 100).toInt()}%", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = Gold500)
+                                        Text("Completado", style = MaterialTheme.typography.labelSmall, color = Muted)
+                                    }
+                                }
+                            }
 
-        item {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Proyectos Recientes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                TextButton(onClick = { onNavigateTab(Screen.Projects) }) {
-                    Text("Ver todos")
+                            Box(
+                                modifier = Modifier.size(96.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                val strokeWidth = with(LocalDensity.current) { 10.dp.toPx() }
+                                Canvas(modifier = Modifier.size(96.dp)) {
+                                    // Track
+                                    drawArc(
+                                        color = Border,
+                                        startAngle = 0f,
+                                        sweepAngle = 360f,
+                                        useCenter = false,
+                                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = strokeWidth, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                                    )
+                                    // Progress Arc in Gold500
+                                    drawArc(
+                                        color = Gold500,
+                                        startAngle = -90f,
+                                        sweepAngle = animatedProgress * 360f,
+                                        useCenter = false,
+                                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = strokeWidth, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                                    )
+                                }
+                                Text(
+                                    text = "${(animatedProgress * 100).toInt()}%",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Ink
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Staggered Metrics Row
+                item {
+                    val metricsAlpha by animateFloatAsState(
+                        targetValue = if (isLoaded) 1f else 0f,
+                        animationSpec = tween(600, delayMillis = 250),
+                        label = "MetricsFade"
+                    )
+                    Column(
+                        modifier = Modifier.graphicsLayer(alpha = metricsAlpha),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("Accesos Directos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Ink)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            MetricCard("Proyectos", "${projects.size}", Icons.Default.FolderSpecial, Modifier.weight(1f)) {
+                                onNavigateTab(Screen.Projects)
+                            }
+                            MetricCard("Reuniones", "${meetings.size}", Icons.Default.Event, Modifier.weight(1f)) {
+                                onNavigateTab(Screen.Meetings)
+                            }
+                            MetricCard("Solicitudes", "${requests.size}", Icons.Default.SupportAgent, Modifier.weight(1f)) {
+                                onNavigateTab(Screen.Requests)
+                            }
+                        }
+                    }
+                }
+
+                // Recent Projects Section Header
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Proyectos Recientes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Ink)
+                        TextButton(onClick = { onNavigateTab(Screen.Projects) }) {
+                            Text("Ver todos", color = Gold500, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                if (projects.isEmpty()) {
+                    item {
+                        EmptyStateCard("No hay proyectos vinculados a su empresa actualmente.")
+                    }
+                } else {
+                    itemsIndexed(projects.take(3)) { index, project ->
+                        AnimatedProjectItem(project = project, index = index, isLoaded = isLoaded) {
+                            onProjectClick(project.id)
+                        }
+                    }
                 }
             }
         }
+    }
+}
 
-        if (projects.isEmpty()) {
-            item {
-                EmptyStateCard("No hay proyectos vinculados a su empresa actualmente.")
-            }
-        } else {
-            items(projects.take(3)) { project ->
-                ProjectCard(project) { onProjectClick(project.id) }
-            }
-        }
+@Composable
+fun AnimatedProjectItem(
+    project: ProjectDto,
+    index: Int,
+    isLoaded: Boolean,
+    onClick: () -> Unit
+) {
+    val itemAlpha by animateFloatAsState(
+        targetValue = if (isLoaded) 1f else 0f,
+        animationSpec = tween(500, delayMillis = 350 + (index * 100)),
+        label = "ItemFade"
+    )
+    val itemSlide by animateFloatAsState(
+        targetValue = if (isLoaded) 0f else 30f,
+        animationSpec = tween(500, delayMillis = 350 + (index * 100)),
+        label = "ItemSlide"
+    )
+
+    Box(modifier = Modifier.graphicsLayer(alpha = itemAlpha, translationY = itemSlide)) {
+        ProjectCard(project, onClick)
     }
 }
 
@@ -336,16 +538,19 @@ fun HomeScreen(
 fun MetricCard(title: String, value: String, icon: ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Card(
         modifier = modifier.clickable { onClick() },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        colors = CardDefaults.cardColors(containerColor = Surface),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, Border),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Icon(icon, contentDescription = null, tint = Navy900)
             Spacer(modifier = Modifier.height(8.dp))
-            Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text(title, style = MaterialTheme.typography.bodySmall)
+            Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Ink)
+            Text(title, style = MaterialTheme.typography.bodySmall, color = Muted)
         }
     }
 }
@@ -956,7 +1161,16 @@ fun DateTimePickerDialog(
                         } else {
                             "2026-11-15"
                         }
-                        onConfirm("$dateStr $selectedHour:$selectedMinute $selectedAmPm")
+
+                        var hour24 = selectedHour.toIntOrNull() ?: 10
+                        if (selectedAmPm.uppercase() == "PM" && hour24 < 12) hour24 += 12
+                        if (selectedAmPm.uppercase() == "AM" && hour24 == 12) hour24 = 0
+
+                        val hourFormatted = String.format(java.util.Locale.getDefault(), "%02d", hour24)
+                        val minFormatted = selectedMinute.padStart(2, '0')
+
+                        val isoDateTime = "${dateStr}T${hourFormatted}:${minFormatted}:00.000Z"
+                        onConfirm(isoDateTime)
                     },
                     modifier = Modifier.height(44.dp)
                 ) {

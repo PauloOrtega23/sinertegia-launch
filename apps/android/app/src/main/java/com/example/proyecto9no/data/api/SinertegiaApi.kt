@@ -8,87 +8,90 @@ import retrofit2.http.*
 
 interface SinertegiaApi {
 
-    @POST("auth/client/activate")
-    suspend fun activateAccount(@Body request: ActivationRequest): Response<AuthResponse>
+    @POST("client-auth/activate")
+    suspend fun activateAccount(@Body request: Map<String, String>): Response<AuthResponse>
 
-    @POST("auth/client/login")
+    @POST("client-auth/mobile/login")
     suspend fun login(@Body request: LoginRequest): Response<AuthResponse>
 
-    @POST("auth/client/recover")
+    @POST("client-auth/password/mobile-forgot")
     suspend fun recoverPassword(@Body request: RecoveryRequest): Response<Unit>
 
-    @GET("projects/client")
+    @GET("client/me")
+    suspend fun getClientMe(@Header("Authorization") token: String): Response<UserDto>
+
+    @GET("client/projects")
     suspend fun getClientProjects(@Header("Authorization") token: String): Response<List<ProjectDto>>
 
-    @GET("projects/{id}")
+    @GET("client/projects/{id}")
     suspend fun getProjectDetail(
         @Header("Authorization") token: String,
         @Path("id") projectId: String
     ): Response<ProjectDto>
 
-    @GET("projects/{id}/deliverables")
+    @GET("client/projects/{id}/deliverables")
     suspend fun getProjectDeliverables(
         @Header("Authorization") token: String,
         @Path("id") projectId: String
     ): Response<List<DeliverableDto>>
 
-    @POST("deliverables/{id}/response")
+    @POST("client/deliverables/{id}/response")
     suspend fun respondDeliverable(
         @Header("Authorization") token: String,
         @Path("id") deliverableId: String,
         @Body request: DeliverableActionRequest
     ): Response<Unit>
 
-    @GET("requests")
+    @GET("client/requests")
     suspend fun getClientRequests(@Header("Authorization") token: String): Response<List<ClientRequestDto>>
 
-    @POST("requests")
+    @POST("client/requests")
     suspend fun createRequest(
         @Header("Authorization") token: String,
         @Body request: CreateRequestDto
     ): Response<ClientRequestDto>
 
-    @GET("requests/{id}")
+    @GET("client/requests/{id}")
     suspend fun getRequestDetail(
         @Header("Authorization") token: String,
         @Path("id") requestId: String
     ): Response<ClientRequestDto>
 
-    @POST("requests/{id}/comments")
+    @POST("client/requests/{id}/comments")
     suspend fun addRequestComment(
         @Header("Authorization") token: String,
         @Path("id") requestId: String,
         @Body request: CreateCommentDto
     ): Response<CommentDto>
 
-    @GET("meetings")
+    @GET("client/meetings")
     suspend fun getClientMeetings(@Header("Authorization") token: String): Response<List<MeetingDto>>
 
-    @POST("meetings")
+    @POST("client/meetings")
     suspend fun proposeMeeting(
         @Header("Authorization") token: String,
         @Body request: ProposeMeetingDto
     ): Response<MeetingDto>
 
-    @POST("meetings/{id}/response")
+    @POST("client/meetings/{id}/accept-alternative")
     suspend fun respondMeeting(
         @Header("Authorization") token: String,
         @Path("id") meetingId: String,
         @Body request: MeetingActionRequest
     ): Response<MeetingDto>
 
-    @GET("notifications")
+    @GET("client/notifications")
     suspend fun getNotifications(@Header("Authorization") token: String): Response<List<NotificationDto>>
 
-    @PUT("notifications/{id}/read")
+    @PUT("client/notifications/{id}/read")
     suspend fun markNotificationRead(
         @Header("Authorization") token: String,
         @Path("id") notificationId: String
     ): Response<Unit>
 
     companion object {
-        // Default base URL for Android emulator pointing to host localhost:4000
-        const val DEFAULT_BASE_URL = "http://10.0.2.2:4000/api/v1/"
+        // Railway Staging API Base URL
+        const val DEFAULT_BASE_URL = "https://sinertegia-launch-staging.up.railway.app/api/v1/"
 
         fun create(baseUrl: String = DEFAULT_BASE_URL): SinertegiaApi {
             val retrofit = Retrofit.Builder()

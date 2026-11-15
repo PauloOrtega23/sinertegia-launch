@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Sinertegia Premium Node Emblem -->
+    <path
+        android:fillColor="#D4A751"
+        android:pathData="M12,2L2,7l10,5 10,-5L12,2z"/>
+    <path
+        android:fillColor="#14263D"
+        android:pathData="M2,17l10,5 10,-5v-5L12,17 2,12v5z"/>
+    <path
+        android:fillColor="#203553"
+        android:pathData="M2,12l10,5 10,-5L12,7 2,12z"/>
+</vector>

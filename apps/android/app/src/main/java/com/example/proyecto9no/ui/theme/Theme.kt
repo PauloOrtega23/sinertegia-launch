@@ -1,6 +1,5 @@
 package com.example.proyecto9no.ui.theme
 
-import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -12,27 +11,30 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 
 private val DarkColorScheme = darkColorScheme(
-    primary = DarkCorporatePrimary,
-    secondary = DarkCorporateSecondary,
-    background = DarkCorporateBackground,
-    surface = DarkCorporateSurface
+    primary = Gold500,
+    secondary = Gold400,
+    background = Navy900,
+    surface = Navy800,
+    onPrimary = Navy900,
+    onSurface = SinertegiaWhite,
+    error = Error
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = CorporatePrimary,
-    secondary = CorporateSecondary,
-    tertiary = CorporateTertiary,
-    background = CorporateBackground,
-    surface = CorporateSurface,
-    onPrimary = CorporateOnPrimary,
-    onSurface = CorporateOnSurface,
-    error = CorporateError
+    primary = Navy900,
+    secondary = Gold500,
+    tertiary = Navy700,
+    background = Canvas,
+    surface = Surface,
+    onPrimary = SinertegiaWhite,
+    onSurface = Ink,
+    error = Error
 )
 
 @Composable
 fun PROYECTO9NOTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = false, // Use corporate branding by default
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
