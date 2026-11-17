@@ -5,6 +5,7 @@ import { EqualHeightGrid } from "../../components/equal-height-grid";
 import { UiIcon } from "../../components/ui-icon";
 import { ApiError, getMe, getTask, getTaskChat, getTaskEvidence } from "../../../lib/api";
 import { RealtimeChat } from "../../components/realtime-chat";
+import { taskStatusLabels } from "../../../lib/status-labels";
 import {
   createChecklistItem,
   createTaskComment,
@@ -13,16 +14,6 @@ import {
   uploadTaskEvidence,
 } from "../actions";
 
-const states: Record<string, string> = {
-  PENDING: "Pendiente",
-  ASSIGNED: "Asignada",
-  IN_PROGRESS: "En proceso",
-  PAUSED: "Pausada",
-  IN_REVIEW: "En revisión",
-  COMPLETED: "Completada",
-  CANCELLED: "Cancelada",
-  LEGACY_BLOCKED: "Bloqueada (legado)",
-};
 export default async function TaskDetailPage({
   params,
   searchParams,
@@ -73,7 +64,7 @@ export default async function TaskDetailPage({
             {task.descripcion || "Sin descripción registrada."}
           </p>
           <div className="taskHeroMetaV4" aria-label="Resumen de la tarea">
-            <span className={`statusBadge taskStatus taskStatus${task.estado}`}>{states[task.estado] ?? task.estado}</span>
+            <span className={`statusBadge taskStatus taskStatus${task.estado}`}>{taskStatusLabels[task.estado] ?? task.estado}</span>
             <span className={`taskHeroPriorityV4 priority${task.prioridad}`}>Prioridad: {({ LOW: "Baja", MEDIUM: "Media", HIGH: "Alta", URGENT: "Urgente" } as Record<string,string>)[task.prioridad] ?? task.prioridad}</span>
             <span><UiIcon name="users" size={15}/>{task.responsableMiembro?.usuario.nombre ?? "Sin responsable"}</span>
           </div>
@@ -109,7 +100,7 @@ export default async function TaskDetailPage({
           <span className="detailLabel">Estado</span>
           <p>
             <span className={`statusBadge taskStatus taskStatus${task.estado}`}>
-              {states[task.estado] ?? task.estado}
+              {taskStatusLabels[task.estado] ?? task.estado}
             </span>
           </p>
         </article>
@@ -145,7 +136,7 @@ export default async function TaskDetailPage({
             style={{ marginTop: 14 }}
           >
             <select className="field" name="estado" defaultValue={task.estado}>
-              {Object.entries(states)
+              {Object.entries(taskStatusLabels)
                 .filter(([key]) => key !== "LEGACY_BLOCKED")
                 .map(([key, label]) => (
                   <option key={key} value={key}>
@@ -286,7 +277,7 @@ export default async function TaskDetailPage({
                       {item.titulo}
                     </Link>
                     <span className="pill">
-                      {states[item.estado] ?? item.estado}
+                      {taskStatusLabels[item.estado] ?? item.estado}
                     </span>
                   </li>
                 ))}
@@ -298,7 +289,7 @@ export default async function TaskDetailPage({
           </section>
           <section id="task-dependencies" className="card tableCard taskDependencySection">
             <div className="taskRelationIntro"><span className="taskRelationIcon"><UiIcon name="clock" size={20}/></span><div><span className="detailLabel">Orden del trabajo</span><h2>Dependencias</h2><p>Estas tareas deben resolverse antes. No son subtareas de esta tarea.</p></div></div>
-            {task.dependeDe.length?<ul className="simpleList">{task.dependeDe.map(item=><li key={item.dependeDe.id}><Link href={`/tasks/${item.dependeDe.id}`}>{item.dependeDe.titulo}</Link><span className={`statusBadge taskStatus taskStatus${item.dependeDe.estado}`}>{states[item.dependeDe.estado]??item.dependeDe.estado}</span></li>)}</ul>:<p className="muted">No tiene dependencias registradas.</p>}
+            {task.dependeDe.length?<ul className="simpleList">{task.dependeDe.map(item=><li key={item.dependeDe.id}><Link href={`/tasks/${item.dependeDe.id}`}>{item.dependeDe.titulo}</Link><span className={`statusBadge taskStatus taskStatus${item.dependeDe.estado}`}>{taskStatusLabels[item.dependeDe.estado]??item.dependeDe.estado}</span></li>)}</ul>:<p className="muted">No tiene dependencias registradas.</p>}
             {(user.roles.includes("ADMIN")||task.proyecto.responsableId===user.id)&&<Link href={`/tasks/${id}/edit`} className="btn btnSecondary">Administrar dependencias</Link>}
           </section>
           <section id="task-evidence" className="card tableCard taskEvidencePanelV4">

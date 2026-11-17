@@ -13,12 +13,11 @@ import type {
   Task,
 } from "../../lib/api";
 import { entityHref, hasMoreItems, readableAction } from "../../lib/dashboard-preview";
+import { projectStatusLabels, requestStatusLabels } from "../../lib/status-labels";
 import { taskUrgency, taskUrgencyLabel } from "../../lib/work-priorities";
 import { UiIcon } from "./ui-icon";
 
 const priorityNames: Record<string, string> = { LOW: "Baja", MEDIUM: "Media", HIGH: "Alta", URGENT: "Urgente" };
-const projectStates: Record<string, string> = { DRAFT: "Borrador", PLANNED: "Planeado", ACTIVE: "Activo", ON_HOLD: "En pausa", COMPLETED: "Finalizado", CANCELLED: "Cancelado" };
-const requestStates: Record<string, string> = { PENDING: "Pendiente", IN_PROGRESS: "En proceso", OPEN: "Abierta", IN_REVIEW: "En revisión" };
 const sectionIcons: Record<DashboardFeedSection, "tasks"|"projects"|"calendar"|"folder"|"activity"> = {
   myTasks: "tasks", attentionProjects: "projects", priorityTasks: "tasks", meetings: "calendar", requests: "folder", activity: "activity",
 };
@@ -57,7 +56,7 @@ function FeedRow({ item, section, referenceNow, inModal = false }: {
   }
   if (section === "attentionProjects") {
     const project = item as DashboardProjectItem;
-    return <li className="dashboardPreviewRow"><span className="workListIcon"><UiIcon name="projects" /></span><div className="dashboardPreviewMain"><Link href={`/projects/${project.id}?tab=tasks`}>{project.nombre}</Link><small>{project.cliente} · {project.totalTareas} tareas</small></div><span className={`statusBadge projectStatus projectStatus${project.estado}`}>{projectStates[project.estado] ?? project.estado}</span></li>;
+    return <li className="dashboardPreviewRow"><span className="workListIcon"><UiIcon name="projects" /></span><div className="dashboardPreviewMain"><Link href={`/projects/${project.id}?tab=tasks`}>{project.nombre}</Link><small>{project.cliente} · {project.totalTareas} tareas</small></div><span className={`statusBadge projectStatus projectStatus${project.estado}`}>{projectStatusLabels[project.estado] ?? project.estado}</span></li>;
   }
   if (section === "meetings") {
     const meeting = item as DashboardMeetingItem;
@@ -66,7 +65,7 @@ function FeedRow({ item, section, referenceNow, inModal = false }: {
   }
   if (section === "requests") {
     const request = item as DashboardRequestItem;
-    return <li className="dashboardPreviewRow"><span className="workListIcon"><UiIcon name="folder" /></span><div className="dashboardPreviewMain"><Link href={`/requests/${request.id}`}>{request.titulo}</Link><small><Link href={`/projects/${request.proyecto.id}`}>{request.proyecto.nombre}</Link> · {dateOnly(request.updatedAt)}</small></div><span className={`statusBadge requestStatus${request.estado}`}>{requestStates[request.estado] ?? request.estado}</span></li>;
+    return <li className="dashboardPreviewRow"><span className="workListIcon"><UiIcon name="folder" /></span><div className="dashboardPreviewMain"><Link href={`/requests/${request.id}`}>{request.titulo}</Link><small><Link href={`/projects/${request.proyecto.id}`}>{request.proyecto.nombre}</Link> · {dateOnly(request.updatedAt)}</small></div><span className={`statusBadge requestStatus${request.estado}`}>{requestStatusLabels[request.estado] ?? request.estado}</span></li>;
   }
   const activity = item as DashboardActivityItem;
   const href = entityHref(activity.entidadTipo, activity.entidadId);

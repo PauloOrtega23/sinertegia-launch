@@ -13,9 +13,11 @@ test('dashboard separa visualmente los gráficos y los indicadores operativos',(
 });
 test('Kanban permite seleccionar directamente un estado sin perder los siete existentes',()=>{
   const source=read('app/projects/[id]/kanban-board.tsx');
+  const labels=read('lib/status-labels.ts');
   assert.match(source,/kanbanStatusSelectV5/);
   assert.match(source,/onChange=\{event=>void move/);
-  for(const state of ['PENDING','ASSIGNED','IN_PROGRESS','PAUSED','IN_REVIEW','COMPLETED','CANCELLED']) assert.ok(source.includes(state),state);
+  assert.match(source,/kanbanTaskStatuses/);
+  for(const state of ['PENDING','ASSIGNED','IN_PROGRESS','PAUSED','IN_REVIEW','COMPLETED','CANCELLED']) assert.ok(labels.includes(state),state);
 });
 test('Gantt muestra fechas reales y las tareas que todavía requieren programación',()=>{
   const source=read('app/projects/[id]/page.tsx');

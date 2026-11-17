@@ -3,9 +3,9 @@ import { notFound } from "next/navigation";
 import { AppShell } from "../../components/app-shell";
 import { UiIcon } from "../../components/ui-icon";
 import { ApiError, getMe, getRequest, getUserOptions } from "../../../lib/api";
+import { requestStatusLabels, requestWorkflowStatuses } from "../../../lib/status-labels";
 import { commentRequest, updateRequest } from "../actions";
 
-const labels: Record<string, string> = { PENDING: "Pendiente", IN_PROGRESS: "En proceso", ATTENDED: "Atendida", CANCELLED: "Cancelada" };
 export default async function RequestDetailPage({ params, searchParams }: { params: Promise<{id: string}>; searchParams: Promise<{message?: string;error?: string}> }) {
   const [{id}, query, me] = await Promise.all([params, searchParams, getMe()]);
   let item;
@@ -17,13 +17,13 @@ export default async function RequestDetailPage({ params, searchParams }: { para
 
   return <AppShell><div className="requestDetailV6">
     <header className="requestDetailHeroV6">
-      <div><div className="kicker">{item.proyecto.cliente.nombre} / {item.proyecto.nombre}</div><h1>{item.titulo}</h1><p>{item.descripcion}</p><span className={`statusBadge requestStatus${item.estado}`}>{labels[item.estado] ?? item.estado}</span></div>
+      <div><div className="kicker">{item.proyecto.cliente.nombre} / {item.proyecto.nombre}</div><h1>{item.titulo}</h1><p>{item.descripcion}</p><span className={`statusBadge requestStatus${item.estado}`}>{requestStatusLabels[item.estado] ?? item.estado}</span></div>
       <Link className="btn btnSecondary" href="/requests"><UiIcon name="arrow" size={16}/> Volver a solicitudes</Link>
     </header>
     {query.message && <p className="notice routeFlashFallbackV6" role="status">{query.message}</p>}
     {query.error && <p className="notice noticeError routeFlashFallbackV6" role="alert">{query.error}</p>}
     <section className="requestContextV6" aria-label="Datos de la solicitud">
-      <article><span className="detailLabel">Estado actual</span><strong><span className={`statusBadge requestStatus${item.estado}`}>{labels[item.estado] ?? item.estado}</span></strong></article>
+      <article><span className="detailLabel">Estado actual</span><strong><span className={`statusBadge requestStatus${item.estado}`}>{requestStatusLabels[item.estado] ?? item.estado}</span></strong></article>
       <article><span className="detailLabel">Contacto solicitante</span><strong>{cliente}</strong><small>{item.cuentaCliente?.contacto.correo ?? ""}</small></article>
       <article><span className="detailLabel">Responsable interno</span><strong>{item.asignadoA?.nombre ?? "Sin asignar"}</strong><small>Seguimiento interno</small></article>
     </section>
@@ -37,7 +37,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
         <form action={commentRequest.bind(null,id)} className="requestReplyV6"><label htmlFor="requestReplyV6">Agregar una respuesta</label><textarea id="requestReplyV6" name="contenido" required maxLength={5000} rows={3} placeholder="Escribe un comentario de seguimiento para esta solicitud..."/><div><span>La respuesta será visible en la solicitud.</span><button className="btn" type="submit">Publicar comentario</button></div></form>
       </section>
       <aside className="requestAsideV6"><div className="card requestAsideCardV6"><span className="detailLabel">Contexto</span><h2>Proyecto vinculado</h2><Link href={`/projects/${item.proyecto.id}`} className="requestProjectLinkV6"><UiIcon name="projects" size={17}/>{item.proyecto.nombre}</Link><p>Cliente: {item.proyecto.cliente.nombre}</p></div>
-        {canUpdate && <section className="card requestAsideCardV6"><span className="detailLabel">Administración</span><h2>Seguimiento interno</h2><form action={updateRequest.bind(null,id)} className="requestUpdateV6"><label>Estado<select name="estado" defaultValue={item.estado}>{Object.entries(labels).map(([value,label])=><option value={value} key={value}>{label}</option>)}</select></label>{me.roles.includes("ADMIN")&&<label>Asignar a<select name="asignadoAId" defaultValue={item.asignadoA?.id??""}><option value="">Sin asignar</option>{options.data.map(user=><option value={user.id} key={user.id}>{user.nombre}</option>)}</select></label>}<button className="btn" type="submit">Guardar seguimiento</button></form></section>}
+        {canUpdate && <section className="card requestAsideCardV6"><span className="detailLabel">Administración</span><h2>Seguimiento interno</h2><form action={updateRequest.bind(null,id)} className="requestUpdateV6"><label>Estado<select name="estado" defaultValue={item.estado}>{requestWorkflowStatuses.map((value)=><option value={value} key={value}>{requestStatusLabels[value]}</option>)}</select></label>{me.roles.includes("ADMIN")&&<label>Asignar a<select name="asignadoAId" defaultValue={item.asignadoA?.id??""}><option value="">Sin asignar</option>{options.data.map(user=><option value={user.id} key={user.id}>{user.nombre}</option>)}</select></label>}<button className="btn" type="submit">Guardar seguimiento</button></form></section>}
       </aside>
     </div>
   </div></AppShell>;

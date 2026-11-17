@@ -94,6 +94,9 @@
 .taskFriendlyForm{border-radius:0 0 16px 16px!important;border-top:0!important;background:#f7f3eb!important;color:#0c203a!important;padding:25px!important}
 .taskFriendlyForm .fieldGroup{color:#243951}
 .taskFriendlyForm .field{background:#fffdfa;border-color:#d9d1c3;color:#0c203a}
+.taskFriendlyForm .field[aria-invalid="true"]{border-color:#b83848;box-shadow:0 0 0 3px rgba(184,56,72,.12)}
+.taskFieldError{display:block;color:#9f2938;font-size:12px;font-weight:700;line-height:1.45}
+.taskFormError{margin-bottom:18px}
 .taskFriendlyForm .formGrid{margin-bottom:15px}
 .taskFriendlyForm .fieldFull{grid-column:1/-1}
 .taskFormIntro{display:flex;align-items:start;gap:14px;padding:18px 0 13px;border-top:1px solid #e6dece}

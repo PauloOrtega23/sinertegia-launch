@@ -4,12 +4,12 @@ import { EqualHeightGrid } from "../components/equal-height-grid";
 import { PageHeader } from "../components/page-header";
 import { UiIcon } from "../components/ui-icon";
 import { getRequests } from "../../lib/api";
+import { requestStatusLabels, requestWorkflowStatuses } from "../../lib/status-labels";
 
-const labels: Record<string, string> = { PENDING: "Pendiente", IN_PROGRESS: "En proceso", ATTENDED: "Atendida", CANCELLED: "Cancelada" };
 
 export default async function RequestsPage({ searchParams }: { searchParams: Promise<{state?: string}> }) {
   const query = await searchParams;
-  const state = Object.hasOwn(labels, query.state ?? "") ? query.state : undefined;
+  const state = requestWorkflowStatuses.includes(query.state as (typeof requestWorkflowStatuses)[number]) ? query.state : undefined;
   const { data } = await getRequests({ state });
   const pending = data.filter(item => item.estado === "PENDING").length;
   const processing = data.filter(item => item.estado === "IN_PROGRESS").length;
@@ -25,11 +25,11 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
     </EqualHeightGrid>
     <section className="directorySurface requestDirectoryV6">
       <header className="requestDirectoryHeaderV6"><div><span className="detailLabel">Bandeja de atención</span><h2>Solicitudes y seguimiento</h2><p>Abre una solicitud para consultar su conversación y actualizar su estado.</p></div>
-        <form className="requestFilterV6"><label><span>Filtrar por estado</span><select name="state" defaultValue={state ?? ""}><option value="">Todos los estados</option>{Object.entries(labels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label><button className="btn btnSecondary" type="submit">Aplicar</button></form>
+        <form className="requestFilterV6"><label><span>Filtrar por estado</span><select name="state" defaultValue={state ?? ""}><option value="">Todos los estados</option>{requestWorkflowStatuses.map((value) => <option value={value} key={value}>{requestStatusLabels[value]}</option>)}</select></label><button className="btn btnSecondary" type="submit">Aplicar</button></form>
       </header>
       {data.length ? <div className="requestCardListV6">{data.map(item => <article className="requestCardV6" key={item.id}>
         <div className="requestCardIconV6"><UiIcon name="mail" size={20}/></div>
-        <div className="requestCardMainV6"><div className="requestCardTopV6"><span className="detailLabel">{item.proyecto.cliente.nombre}</span><span className={`statusBadge requestStatus${item.estado}`}>{labels[item.estado] ?? item.estado}</span></div>
+        <div className="requestCardMainV6"><div className="requestCardTopV6"><span className="detailLabel">{item.proyecto.cliente.nombre}</span><span className={`statusBadge requestStatus${item.estado}`}>{requestStatusLabels[item.estado] ?? item.estado}</span></div>
           <h3><Link href={`/requests/${item.id}`}>{item.titulo}</Link></h3><p>{item.proyecto.nombre}</p>
           <div className="requestCardFootV6"><span><UiIcon name="users" size={14}/>{item.asignadoA?.nombre ?? "Sin asignar"}</span><span><UiIcon name="chat" size={14}/>{item._count.comentarios} comentario(s)</span><span>Origen: {item.cuentaCliente?.contacto.nombre ?? item.registradoPor?.nombre ?? "No registrado"}</span></div>
         </div><Link className="btn btnSecondary requestCardActionV6" href={`/requests/${item.id}`}>Ver detalle <UiIcon name="arrow" size={15}/></Link>

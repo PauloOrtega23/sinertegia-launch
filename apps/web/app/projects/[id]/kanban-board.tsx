@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import type { Task } from "../../../lib/api";
+import { kanbanTaskStatuses, taskStatusLabels } from "../../../lib/status-labels";
 
-const states = [["PENDING", "Pendiente"], ["ASSIGNED", "Asignada"], ["IN_PROGRESS", "En proceso"], ["PAUSED", "Pausada"], ["IN_REVIEW", "En revisión"], ["COMPLETED", "Completada"], ["CANCELLED", "Cancelada"]] as const;
+const states = kanbanTaskStatuses.map((state) => [state, taskStatusLabels[state]] as const);
 const priorities: Record<string,string> = { LOW:"Baja", MEDIUM:"Media", HIGH:"Alta", URGENT:"Urgente" };
-type State = typeof states[number][0];
+type State = (typeof kanbanTaskStatuses)[number];
 const dateLabel=(value:string)=>new Intl.DateTimeFormat("es-MX",{day:"2-digit",month:"short",timeZone:"UTC"}).format(new Date(value));
 
 function normalized(items:Task[]){return states.flatMap(([state])=>items.filter(item=>item.estado===state).sort((a,b)=>(a.ordenKanban??0)-(b.ordenKanban??0)).map((item,index)=>({...item,ordenKanban:index})));}

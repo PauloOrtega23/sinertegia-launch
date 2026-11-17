@@ -2,6 +2,7 @@
 
 import { useFormStatus } from "react-dom";
 import type { Client, ProjectDetail, UserOption } from "../../lib/api";
+import { editableProjectStatuses, projectStatusLabels } from "../../lib/status-labels";
 
 type Props = {
   action: (formData: FormData) => void | Promise<void>;
@@ -29,7 +30,7 @@ export function ProjectForm({ action, clients = [], users = [], project }: Props
         <select className="field" id="responsableId" name="responsableId" required defaultValue=""><option value="" disabled>Selecciona un responsable</option>{users.map((user) => <option key={user.id} value={user.id}>{user.nombre} · {user.correo}</option>)}</select>
       </label>}
       <label className="fieldGroup" htmlFor="estado">Estado
-        <select className="field" id="estado" name="estado" defaultValue={project?.estado ?? "PLANNED"}><option value="PLANNED">Pendiente</option><option value="ACTIVE">En progreso</option><option value="ON_HOLD">Pausado</option><option value="COMPLETED">Finalizado</option><option value="CANCELLED">Cancelado</option></select>
+        <select className="field" id="estado" name="estado" defaultValue={project?.estado ?? "PLANNED"}>{editableProjectStatuses.map((status) => <option value={status} key={status}>{projectStatusLabels[status]}</option>)}</select>
       </label>
       <label className="fieldGroup" htmlFor="fechaInicio">Fecha de inicio
         <input className="field" id="fechaInicio" name="fechaInicio" type="date" defaultValue={project?.fechaInicio?.slice(0, 10) ?? ""} />

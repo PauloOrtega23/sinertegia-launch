@@ -4,28 +4,22 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ApiError, mutateApi } from "../../lib/api";
+import {
+  submitTaskCreateInput,
+  type TaskCreateState,
+} from "../../lib/task-create-input";
 
 const messagePath=(path:string,key:"error"|"message",value:string)=>`${path}${path.includes("?")?"&":"?"}${key}=${encodeURIComponent(value)}`;
 const apiMessage=(error:unknown)=>error instanceof ApiError?error.message:"No se pudo completar la operación.";
 
-export async function createTask(formData:FormData){
-  const proyectoId=String(formData.get("proyectoId")??"");
-  const parentId=String(formData.get("parentId")??"");
-  const titulo=String(formData.get("titulo")??"").trim();
-  const descripcion=String(formData.get("descripcion")??"").trim();
-  const responsableId=String(formData.get("responsableId")??"");
-  const prioridad=String(formData.get("prioridad")??"MEDIUM");
-  const fechaInicio=String(formData.get("fechaInicio")??"");
-  const fechaFinEstimada=String(formData.get("fechaFinEstimada")??"");
-  const fechaLimite=String(formData.get("fechaLimite")??"");
-  const colaboradorIds=formData.getAll("colaboradorIds").map(String).filter(Boolean);
-  const createUrl=`/tasks/new?projectId=${encodeURIComponent(proyectoId)}${parentId?`&parentId=${encodeURIComponent(parentId)}`:""}`;
-  if(!proyectoId||!titulo)redirect(messagePath(createUrl,"error","Proyecto y título son obligatorios."));
-  if(fechaInicio&&fechaFinEstimada&&fechaFinEstimada<fechaInicio)redirect(messagePath(createUrl,"error","La fecha final no puede ser anterior al inicio."));
-  let task:{id:string};
-  try{task=await mutateApi<{id:string}>("/tasks","POST",{proyectoId,...(parentId?{parentId}:{}),titulo,descripcion:descripcion||null,responsableId:responsableId||null,colaboradorIds,prioridad,fechaInicio:fechaInicio||null,fechaFinEstimada:fechaFinEstimada||null,fechaLimite:fechaLimite||null});}
-  catch(error){if(error instanceof ApiError)redirect(messagePath(createUrl,"error",apiMessage(error)));throw error;}
-  revalidatePath("/tasks"); revalidatePath(`/projects/${proyectoId}`);redirect(messagePath(`/tasks/${task.id}`,"message","Tarea creada correctamente. Puedes añadir subtareas, checklist o dependencias desde Editar tarea."));
+export async function createTask(_previousState:TaskCreateState,formData:FormData):Promise<TaskCreateState>{
+  const result=await submitTaskCreateInput(
+    formData,
+    (payload)=>mutateApi<{id:string}>("/tasks","POST",payload),
+    (error)=>error instanceof ApiError?apiMessage(error):null,
+  );
+  if(!result.ok)return result.state;
+  revalidatePath("/tasks"); revalidatePath(`/projects/${result.values.proyectoId}`);redirect(messagePath(`/tasks/${result.task.id}`,"message","Tarea creada correctamente. Puedes añadir subtareas, checklist o dependencias desde Editar tarea."));
 }
 
 export async function updateTaskState(id:string,formData:FormData){

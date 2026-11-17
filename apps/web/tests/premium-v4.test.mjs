@@ -29,13 +29,15 @@ test("la navegación interna conserva seis pestañas y un indicador visible", ()
 
 test("Kanban ofrece vistas en curso, cerradas y todas sin borrar estados", () => {
   const board=read("projects/[id]/kanban-board.tsx");
+  const labels=fs.readFileSync(path.resolve(web,"lib/status-labels.ts"),"utf8");
   for(const label of ["En curso","Cerradas","Todas"]) assert.ok(board.includes(label));
-  for(const state of ["PENDING","ASSIGNED","IN_PROGRESS","PAUSED","IN_REVIEW","COMPLETED","CANCELLED"]) assert.ok(board.includes(state));
+  assert.match(board,/kanbanTaskStatuses/);
+  for(const state of ["PENDING","ASSIGNED","IN_PROGRESS","PAUSED","IN_REVIEW","COMPLETED","CANCELLED"]) assert.ok(labels.includes(state));
 });
 
 test("reportes muestran estados de proyecto localizados", () => {
   const reports=read("reports/page.tsx");
-  assert.match(reports,/projectLabels\[item\.estado\]/);
+  assert.match(reports,/projectStatusLabels\[item\.estado\]/);
   assert.match(reports,/reportBar/);
 });
 
