@@ -1,0 +1,198 @@
+{
+  "screenshots": [
+    "entregables/1440.png",
+    "productividad/1440.png",
+    "usuarios/1440.png",
+    "tarea-detalle/1440.png",
+    "chat/1440.png",
+    "sidebar/1440-expandido.png",
+    "sidebar/1440-colapsado.png",
+    "entregables/1024.png",
+    "productividad/1024.png",
+    "usuarios/1024.png",
+    "tarea-detalle/1024.png",
+    "chat/1024.png",
+    "sidebar/1024-expandido.png",
+    "sidebar/1024-colapsado.png",
+    "entregables/768.png",
+    "productividad/768.png",
+    "usuarios/768.png",
+    "tarea-detalle/768.png",
+    "chat/768.png",
+    "sidebar/768-drawer.png",
+    "entregables/390.png",
+    "productividad/390.png",
+    "usuarios/390.png",
+    "tarea-detalle/390.png",
+    "chat/390.png",
+    "sidebar/390-drawer.png"
+  ],
+  "overflow": [],
+  "consoleErrors": [],
+  "serverErrors": [],
+  "interactions": {
+    "task-tabs-1440": true,
+    "task-forms-1440": true,
+    "chat-connected-1440": true,
+    "chatPersistence": true,
+    "sidebar-space-1440": true,
+    "task-tabs-1024": true,
+    "task-forms-1024": true,
+    "chat-connected-1024": true,
+    "sidebar-space-1024": true,
+    "task-tabs-768": true,
+    "task-forms-768": true,
+    "chat-connected-768": true,
+    "drawer-keyboard-768": true,
+    "task-tabs-390": true,
+    "task-forms-390": true,
+    "chat-connected-390": true,
+    "drawer-keyboard-390": true
+  },
+  "metrics": {
+    "entregables-1440": {
+      "viewport": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440,
+      "activeElement": "BODY"
+    },
+    "productividad-1440": {
+      "viewport": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440,
+      "activeElement": "BODY"
+    },
+    "usuarios-1440": {
+      "viewport": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440,
+      "activeElement": "BODY"
+    },
+    "tarea-detalle-1440": {
+      "viewport": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440,
+      "activeElement": "BUTTON"
+    },
+    "chat-1440": {
+      "viewport": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440,
+      "activeElement": "BODY"
+    },
+    "sidebar-1440": {
+      "viewport": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440,
+      "activeElement": "Expandir menú lateral"
+    },
+    "entregables-1024": {
+      "viewport": 1024,
+      "documentWidth": 1024,
+      "bodyWidth": 1024,
+      "activeElement": "BODY"
+    },
+    "productividad-1024": {
+      "viewport": 1024,
+      "documentWidth": 1024,
+      "bodyWidth": 1024,
+      "activeElement": "BODY"
+    },
+    "usuarios-1024": {
+      "viewport": 1024,
+      "documentWidth": 1024,
+      "bodyWidth": 1024,
+      "activeElement": "BODY"
+    },
+    "tarea-detalle-1024": {
+      "viewport": 1024,
+      "documentWidth": 1024,
+      "bodyWidth": 1024,
+      "activeElement": "BUTTON"
+    },
+    "chat-1024": {
+      "viewport": 1024,
+      "documentWidth": 1024,
+      "bodyWidth": 1024,
+      "activeElement": "BODY"
+    },
+    "sidebar-1024": {
+      "viewport": 1024,
+      "documentWidth": 1024,
+      "bodyWidth": 1024,
+      "activeElement": "Expandir menú lateral"
+    },
+    "entregables-768": {
+      "viewport": 768,
+      "documentWidth": 768,
+      "bodyWidth": 768,
+      "activeElement": "BODY"
+    },
+    "productividad-768": {
+      "viewport": 768,
+      "documentWidth": 768,
+      "bodyWidth": 768,
+      "activeElement": "BODY"
+    },
+    "usuarios-768": {
+      "viewport": 768,
+      "documentWidth": 768,
+      "bodyWidth": 768,
+      "activeElement": "BODY"
+    },
+    "tarea-detalle-768": {
+      "viewport": 768,
+      "documentWidth": 768,
+      "bodyWidth": 768,
+      "activeElement": "BUTTON"
+    },
+    "chat-768": {
+      "viewport": 768,
+      "documentWidth": 768,
+      "bodyWidth": 768,
+      "activeElement": "BODY"
+    },
+    "sidebar-768": {
+      "viewport": 768,
+      "documentWidth": 768,
+      "bodyWidth": 768,
+      "activeElement": "Cerrar menú"
+    },
+    "entregables-390": {
+      "viewport": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390,
+      "activeElement": "BODY"
+    },
+    "productividad-390": {
+      "viewport": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390,
+      "activeElement": "BODY"
+    },
+    "usuarios-390": {
+      "viewport": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390,
+      "activeElement": "BODY"
+    },
+    "tarea-detalle-390": {
+      "viewport": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390,
+      "activeElement": "BUTTON"
+    },
+    "chat-390": {
+      "viewport": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390,
+      "activeElement": "BODY"
+    },
+    "sidebar-390": {
+      "viewport": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390,
+      "activeElement": "Cerrar menú"
+    }
+  }
+}

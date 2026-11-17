@@ -25,7 +25,8 @@ test('los grupos equivalentes adoptan el patrón y conservan paneles especiales 
   assert.match(profile, /EqualHeightGrid className="profileMiniGrid"/);
   assert.match(projects, /EqualHeightGrid as="section" className="roleScopeGrid"/);
   assert.match(projects, /EqualHeightGrid className="portfolioCards"/);
-  assert.match(tasks, /EqualHeightGrid as="section" className="taskStatsV6"/);
+  assert.match(tasks, /TaskWorkspaceTabs panels=\{panels\}/);
+  assert.match(tasks, /className="approvedTaskSummary"/);
   assert.match(requests, /EqualHeightGrid as="section" className="requestsOverviewV6"/);
   assert.doesNotMatch(read('app/agenda/page.tsx'), /EqualHeightGrid/);
   assert.doesNotMatch(read('app/chat/page.tsx'), /EqualHeightGrid/);
@@ -40,14 +41,17 @@ test('el skeleton del Dashboard refleja filas de dos y tres tarjetas', () => {
   assert.match(styles, /\.skeletonPreviewSupportV7\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}/);
 });
 
-test('el detalle de tarea usa columnas independientes y conserva el orden responsive', () => {
+test('el detalle de tarea usa dos columnas, pestañas accesibles y conserva el orden responsive', () => {
   const source = read('app/tasks/[id]/page.tsx');
-  const styles = read('app/layout-patterns.css');
-  assert.match(source, /className="taskPrimaryColumnV7"/);
-  assert.match(source, /className="taskSecondaryColumnV7"/);
-  assert.match(source, /aria-label="Relaciones y recursos de la tarea"/);
-  assert.match(styles, /\.taskDetailV4>\.taskWorkspaceGridV7\{[^}]*grid-template-columns:minmax\(0,1\.55fr\) minmax\(290px,\.85fr\)/);
-  assert.match(styles, /@media\(max-width:1050px\)\{[^}]*\.taskDetailV4>\.taskWorkspaceGridV7/);
+  const tabs = read('app/tasks/[id]/task-workspace-tabs.tsx');
+  const styles = read('app/approved-redesign.css');
+  assert.match(source, /className="approvedTaskColumns"/);
+  assert.match(source, /aria-label="Información contextual de la tarea"/);
+  assert.match(tabs, /role="tablist"/);
+  assert.match(tabs, /role="tabpanel"/);
+  assert.match(tabs, /ArrowRight/);
+  assert.match(styles, /\.approvedTaskColumns\{[^}]*grid-template-columns:minmax\(0,2\.05fr\) minmax\(285px,\.82fr\)/);
+  assert.match(styles, /@media\(max-width:850px\)[\s\S]*?\.approvedTaskColumns\{grid-template-columns:1fr\}/);
 });
 
 test('la capa canónica se carga después de las iteraciones Premium heredadas', () => {
@@ -55,7 +59,8 @@ test('la capa canónica se carga después de las iteraciones Premium heredadas',
   const premium = layout.indexOf('import "./premium-v6.css"');
   const design = layout.indexOf('import "./design-system.css"');
   const patterns = layout.indexOf('import "./layout-patterns.css"');
-  assert.ok(premium >= 0 && design > premium && patterns > design);
+  const approved = layout.indexOf('import "./approved-redesign.css"');
+  assert.ok(premium >= 0 && design > premium && patterns > design && approved > patterns);
   const styles = read('app/design-system.css');
   assert.match(styles, /--sl-page:#071A2F/);
   assert.match(styles, /--sl-font-title:Sora,Inter/);

@@ -21,6 +21,7 @@ import "./premium-v6.css";
 import "./design-system.css";
 import "./dashboard-previews.css";
 import "./layout-patterns.css";
+import "./approved-redesign.css";
 import type { Metadata } from "next";
 import { Providers } from "./providers";
 export const metadata: Metadata = { title: "Sinertegia Launch", description: "Gestión de proyectos" };

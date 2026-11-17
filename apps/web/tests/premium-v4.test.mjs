@@ -43,7 +43,8 @@ test("reportes muestran estados de proyecto localizados", () => {
 
 test("el detalle de tareas distingue visualmente subtareas y dependencias", () => {
   const detail=read("tasks/[id]/page.tsx");
-  assert.match(detail,/taskDetailHeroV4/);
+  assert.match(detail,/approvedTaskHero/);
+  assert.match(detail,/approvedContextSection/);
   assert.match(detail,/Subtareas/);
   assert.match(detail,/Dependencias/);
 });

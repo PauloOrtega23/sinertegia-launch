@@ -25,8 +25,8 @@ test('hay skeletons dedicados para las rutas criticas',()=>{
 test('tareas muestra progreso verificable sin inventar porcentajes',()=>{
   const task=read('app/tasks/[id]/page.tsx');
   assert.match(task,/completedSubtasks/);assert.match(task,/completedChecklist/);
-  assert.match(task,/taskJumpLinksV6/);assert.match(task,/task-dependencies/);
-  assert.match(task,/task-comments/);
+  assert.match(task,/approvedTaskSummary/);assert.match(task,/label:"Checklist"/);
+  assert.match(task,/label:"Comentarios"/);assert.match(task,/label:"Evidencias"/);
 });
 test('solicitudes conservan acciones y mejoran contexto y conversacion',()=>{
   const list=read('app/requests/page.tsx');const detail=read('app/requests/[id]/page.tsx');
@@ -36,7 +36,8 @@ test('solicitudes conservan acciones y mejoran contexto y conversacion',()=>{
 });
 test('chat preserva websocket y presenta espacio de conversacion',()=>{
   const chat=read('app/chat/page.tsx');assert.match(chat,/RealtimeChat/);
-  assert.match(chat,/chatLayoutV6/);assert.match(chat,/getChatUnread/);
+  assert.match(chat,/approvedChatLayout/);assert.match(chat,/getChatUnread/);
+  assert.match(chat,/getTasks/);
 });
 test('no se reemplazan reglas o componentes de Kanban y Gantt en esta iteracion',()=>{
   assert.ok(existsSync(resolve(root,'app/projects/[id]/kanban-board.tsx')));
