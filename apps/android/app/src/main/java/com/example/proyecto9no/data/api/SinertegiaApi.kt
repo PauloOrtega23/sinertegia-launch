@@ -64,7 +64,6 @@ interface SinertegiaApi {
     suspend fun acceptAlternative(@Header("Authorization") bearer: String, @Path("id") id: String): Response<JsonObject>
 
     companion object {
-        const val DEFAULT_BASE_URL = "http://10.0.2.2:4000/api/v1/"
         fun create(baseUrl: String = BuildConfig.API_BASE_URL): SinertegiaApi {
             require(baseUrl.endsWith("/api/v1/")) { "API base URL debe terminar en /api/v1/" }
             return Retrofit.Builder()

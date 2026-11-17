@@ -4,12 +4,14 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// Configuración de la API de Sinertegia Launch.
-// Por defecto, Android Emulator se conecta a la API local.
+// Configuración central de la API de Sinertegia Launch.
+// La propiedad Gradle tiene prioridad, seguida de la variable de entorno.
+// Sin sobrescrituras, cualquier clon del repositorio consume Railway staging.
 val sinertegiaApiUrl = providers
     .gradleProperty("sinertegiaApiBaseUrl")
     .orElse(providers.environmentVariable("SINERTEGIA_API_BASE_URL"))
-    .orElse("http://10.0.2.2:4000/api/v1/")
+    .orElse("https://sinertegia-launch-staging.up.railway.app/api/v1/")
+    .map { it.trim() }
     .get()
 
 // Validaciones generales de la URL.
