@@ -6,6 +6,7 @@ import { Suspense, type ReactNode } from "react";
 import { BrandMark } from "./brand-mark";
 import { UiIcon } from "./ui-icon";
 import { RouteToasts } from "./route-toasts";
+import { SessionRefresher } from "./session-refresher";
 
 const links = [
   {href:"/dashboard",label:"Dashboard",icon:"home",group:"main"},
@@ -36,6 +37,7 @@ export function AppShellClient({ children, user }: { children:ReactNode; user:{n
   const roleLabel=isAdmin?"Administrador":"Integrante";
   const renderNav=(group:"main"|"management")=>allowed.filter(link=>link.group===group).map(link=><Link key={link.href} href={link.href} className={active(link.href)?"active":""} aria-current={active(link.href)?"page":undefined}><UiIcon name={link.icon}/><span>{link.label}</span></Link>);
   return <div className="shell shellV3">
+    <SessionRefresher />
     <aside className="sidebar sidebarV3">
       <div className="sidebarIdentity"><BrandMark inverse /><p className="sidebarMeta">PLATAFORMA DE GESTIÓN</p></div>
       <nav className="nav navV3" aria-label="Navegación principal">

@@ -1,4 +1,7 @@
+import { cookies } from "next/headers";
+import { REFRESH_COOKIE_NAME } from "../../lib/auth-session";
 import { BrandMark } from "../components/brand-mark";
+import { ResumeSession } from "../components/resume-session";
 import { UiIcon } from "../components/ui-icon";
 
 export default async function Login({
@@ -7,6 +10,7 @@ export default async function Login({
     searchParams: Promise<{ error?: string; expired?: string;reset?:string }>;
 }) {
   const { error, expired, reset } = await searchParams;
+  const canResume = (await cookies()).has(REFRESH_COOKIE_NAME);
   return (
     <main className="premiumLogin">
       <section className="loginStory">
@@ -43,6 +47,7 @@ export default async function Login({
           <p className="muted">
             Inicia sesión con tu cuenta interna para continuar.
           </p>
+          {canResume && !error && !expired && <ResumeSession />}
           {error && (
             <p className="alert" role="alert">
               No fue posible iniciar sesión. Verifica tus datos.
