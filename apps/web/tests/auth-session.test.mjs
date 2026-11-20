@@ -25,11 +25,14 @@ test("la renovación rota tokens en servidor y no los expone al navegador", () =
   assert.doesNotMatch(route, /NextResponse\.json\(data\)/);
 });
 
-test("la interfaz renueva una sola solicitud por pestaña y recupera sesiones", () => {
+test("la interfaz coordina la renovación entre pestañas y recupera sesiones", () => {
   const refresher = read("app/components/session-refresher.tsx");
   const resume = read("app/components/resume-session.tsx");
   const shell = read("app/components/app-shell-client.tsx");
   assert.match(refresher, /inFlightRef/);
+  assert.match(refresher, /navigator\.locks\.request/);
+  assert.match(refresher, /sinertegia:last-session-refresh/);
+  assert.match(refresher, /withFallbackLease/);
   assert.match(refresher, /REFRESH_INTERVAL_MS = 10 \* 60 \* 1000/);
   assert.match(refresher, /visibilitychange/);
   assert.match(shell, /<SessionRefresher \/>/);
