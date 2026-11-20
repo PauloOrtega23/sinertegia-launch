@@ -8,6 +8,10 @@ import com.example.proyecto9no.data.model.*
 import com.example.proyecto9no.data.repository.SessionManager
 import com.example.proyecto9no.data.repository.SinertegiaRepository
 import com.example.proyecto9no.data.repository.ApiHttpException
+import com.example.proyecto9no.ui.feedback.UiMessage
+import com.example.proyecto9no.ui.feedback.UiMessageKind
+import com.example.proyecto9no.ui.feedback.UiMessageQueue
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,11 +35,11 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
-    private val _errorMessage = MutableStateFlow<String?>(null)
-    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+    private val messageQueue = UiMessageQueue()
+    val uiMessages: Flow<UiMessage> = messageQueue.events
 
-    private val _successMessage = MutableStateFlow<String?>(null)
-    val successMessage: StateFlow<String?> = _successMessage.asStateFlow()
+    private val _messageSessionGeneration = MutableStateFlow(0L)
+    val messageSessionGeneration: StateFlow<Long> = _messageSessionGeneration.asStateFlow()
 
     // Projects
     private val _projects = MutableStateFlow<List<ProjectDto>>(emptyList())
@@ -73,20 +77,32 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun clearMessages() {
-        _errorMessage.value = null
-        _successMessage.value = null
+        _messageSessionGeneration.value += 1
     }
 
     fun documentOpened() { _documentToOpen.value = null }
 
+    fun showWarning(message: String) {
+        postMessage(message, UiMessageKind.WARNING)
+    }
+
+    private fun postMessage(message: String, kind: UiMessageKind) {
+        messageQueue.post(message, kind, _messageSessionGeneration.value)
+    }
+
+    private fun startNewMessageSession() {
+        _messageSessionGeneration.value += 1
+    }
+
     private fun handleFailure(error: Throwable?, fallback: String) {
         if (error is ApiHttpException && error.statusCode == 401) {
             sessionManager.clearSession()
+            startNewMessageSession()
             _sessionActive.value = false
-            _errorMessage.value = error.message
+            postMessage(error.message ?: "La sesión expiró. Inicia sesión nuevamente.", UiMessageKind.ERROR)
             return
         }
-        _errorMessage.value = error?.message ?: fallback
+        postMessage(error?.message ?: fallback, UiMessageKind.ERROR)
     }
 
     fun activateAccount(code: String, email: String, pass: String, onComplete: (Boolean) -> Unit) {
@@ -100,8 +116,9 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
                 sessionManager.authToken = res.token
                 sessionManager.userEmail = res.user.email
                 sessionManager.userName = res.user.name
+                startNewMessageSession()
                 _sessionActive.value = true
-                _successMessage.value = "¡Cuenta activada con éxito!"
+                postMessage("¡Cuenta activada con éxito!", UiMessageKind.SUCCESS)
                 loadDashboardData()
                 onComplete(true)
             } else {
@@ -122,8 +139,9 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
                 sessionManager.authToken = res.token
                 sessionManager.userEmail = res.user.email
                 sessionManager.userName = res.user.name
+                startNewMessageSession()
                 _sessionActive.value = true
-                _successMessage.value = "Sesión iniciada correctamente"
+                postMessage("Sesión iniciada correctamente", UiMessageKind.SUCCESS)
                 loadDashboardData()
                 onComplete(true)
             } else {
@@ -135,6 +153,7 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
 
     fun logout() {
         sessionManager.clearSession()
+        startNewMessageSession()
         _sessionActive.value = false
         _projects.value = emptyList()
         _requests.value = emptyList()
@@ -149,7 +168,10 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
             val result = repository.recoverPassword(email)
             _isLoading.value = false
             if (result.isSuccess) {
-                _successMessage.value = "Si la cuenta existe, recibirás instrucciones por el medio configurado."
+                postMessage(
+                    "Si la cuenta existe, recibirás instrucciones por el medio configurado.",
+                    UiMessageKind.INFO
+                )
             } else {
                 handleFailure(result.exceptionOrNull(), "No fue posible solicitar la recuperación")
             }
@@ -160,21 +182,31 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
         val token = sessionManager.authToken ?: return
         viewModelScope.launch {
             _isLoading.value = true
-            _errorMessage.value = null
+            var failureReported = false
             // Load projects
             repository.getClientProjects(token)
                 .onSuccess { list -> _projects.value = list }
-                .onFailure { handleFailure(it, "No fue posible cargar los proyectos") }
+                .onFailure {
+                    handleFailure(it, "No fue posible cargar los proyectos")
+                    failureReported = true
+                }
             if (!_sessionActive.value) { _isLoading.value = false; return@launch }
             // Load requests
             repository.getClientRequests(token)
                 .onSuccess { list -> _requests.value = list }
-                .onFailure { if (_errorMessage.value == null) handleFailure(it, "No fue posible cargar las solicitudes") }
+                .onFailure {
+                    if (!failureReported) {
+                        handleFailure(it, "No fue posible cargar las solicitudes")
+                        failureReported = true
+                    }
+                }
             if (!_sessionActive.value) { _isLoading.value = false; return@launch }
             // Load meetings
             repository.getClientMeetings(token)
                 .onSuccess { list -> _meetings.value = list }
-                .onFailure { if (_errorMessage.value == null) handleFailure(it, "No fue posible cargar las reuniones") }
+                .onFailure {
+                    if (!failureReported) handleFailure(it, "No fue posible cargar las reuniones")
+                }
             // Load notifications
             repository.getNotifications(token).onSuccess { list ->
                 _notifications.value = list
@@ -202,7 +234,7 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
             val result = repository.respondDeliverable(token, deliverableId, versionId, action, comment)
             _isLoading.value = false
             if (result.isSuccess) {
-                _successMessage.value = "Respuesta registrada con éxito"
+                postMessage("Respuesta registrada con éxito", UiMessageKind.SUCCESS)
                 selectedProject.value?.id?.let { loadProjectDetail(it) }
                 onComplete()
             } else {
@@ -223,7 +255,7 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
                 val file = File(directory, "${UUID.randomUUID()}-$safeName")
                 file.writeBytes(document.bytes)
                 _documentToOpen.value = OpenDocument(file, document.mimeType)
-                _successMessage.value = "Archivo descargado de forma segura"
+                postMessage("Archivo descargado de forma segura", UiMessageKind.SUCCESS)
             }.onFailure { handleFailure(it, "No fue posible descargar el archivo") }
         }
     }
@@ -235,7 +267,7 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
             val result = repository.createRequest(token, subject, description, projectId)
             _isLoading.value = false
             if (result.isSuccess) {
-                _successMessage.value = "Solicitud creada correctamente"
+                postMessage("Solicitud creada correctamente", UiMessageKind.SUCCESS)
                 loadDashboardData()
                 onComplete()
             } else {
@@ -272,7 +304,7 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
             val result = repository.proposeMeeting(token, title, description, start, end, projectId)
             _isLoading.value = false
             if (result.isSuccess) {
-                _successMessage.value = "Reunión propuesta correctamente"
+                postMessage("Reunión propuesta correctamente", UiMessageKind.SUCCESS)
                 loadDashboardData()
                 onComplete()
             } else {
@@ -286,7 +318,7 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             val result = repository.respondMeeting(token, meetingId, action)
             if (result.isSuccess) {
-                _successMessage.value = "Respuesta de reunión guardada"
+                postMessage("Respuesta de reunión guardada", UiMessageKind.SUCCESS)
                 loadDashboardData()
             } else {
                 handleFailure(result.exceptionOrNull(), "Error al responder reunión")

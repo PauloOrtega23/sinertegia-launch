@@ -17,6 +17,12 @@ val Muted = Color(0xFF5D6B7D)
 val Success = Color(0xFF277953)
 val Error = Color(0xFFB53A3A)
 val Warning = Color(0xFF9C6419)
+val DarkSurfaceVariant = Color(0xFF203553)
+val DarkOnSurfaceVariant = Color(0xFFD9E2EF)
+val DarkOutline = Color(0xFF93A4B8)
+val DarkError = Color(0xFFFFB4AB)
+val DarkErrorContainer = Color(0xFF7D2020)
+val LightSurfaceVariant = Color(0xFFEDF0F5)
 
 object SinertegiaColors {
     val Navy900 = Color(0xFF0B1726)

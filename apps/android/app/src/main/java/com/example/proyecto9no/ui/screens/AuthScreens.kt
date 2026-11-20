@@ -25,11 +25,36 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.proyecto9no.R
 import com.example.proyecto9no.ui.theme.*
 import com.example.proyecto9no.ui.viewmodel.SinertegiaViewModel
+
+@Composable
+private fun authTextFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = Ink,
+    unfocusedTextColor = Ink,
+    disabledTextColor = Muted,
+    errorTextColor = Ink,
+    focusedContainerColor = SinertegiaWhite,
+    unfocusedContainerColor = SinertegiaWhite,
+    disabledContainerColor = SinertegiaWhite,
+    errorContainerColor = SinertegiaWhite,
+    cursorColor = Navy900,
+    errorCursorColor = Error,
+    focusedBorderColor = Navy900,
+    unfocusedBorderColor = Border,
+    disabledBorderColor = Border,
+    errorBorderColor = Error,
+    focusedLeadingIconColor = Navy900,
+    unfocusedLeadingIconColor = Navy900,
+    focusedTrailingIconColor = Navy900,
+    unfocusedTrailingIconColor = Navy900,
+    focusedPlaceholderColor = Muted,
+    unfocusedPlaceholderColor = Muted
+)
 
 @Composable
 fun AuthRootScreen(
@@ -141,8 +166,7 @@ fun LoginScreen(
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    val errorMessage by viewModel.errorMessage.collectAsState()
-    val successMessage by viewModel.successMessage.collectAsState()
+    var passwordVisible by remember { mutableStateOf(false) }
     val isLoading by viewModel.isLoading.collectAsState()
 
     Surface(
@@ -205,12 +229,7 @@ fun LoginScreen(
                     singleLine = true,
                     leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = Navy900) },
                     shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Navy900,
-                        unfocusedBorderColor = Border,
-                        focusedContainerColor = SinertegiaWhite,
-                        unfocusedContainerColor = SinertegiaWhite
-                    )
+                    colors = authTextFieldColors()
                 )
             }
 
@@ -223,35 +242,21 @@ fun LoginScreen(
                     value = password,
                     onValueChange = { password = it },
                     placeholder = { Text("••••••••", color = Muted) },
-                    visualTransformation = PasswordVisualTransformation(),
+                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = Navy900) },
+                    trailingIcon = {
+                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                            Icon(
+                                imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                contentDescription = if (passwordVisible) "Ocultar contraseña" else "Mostrar contraseña",
+                                tint = Navy900
+                            )
+                        }
+                    },
                     shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Navy900,
-                        unfocusedBorderColor = Border,
-                        focusedContainerColor = SinertegiaWhite,
-                        unfocusedContainerColor = SinertegiaWhite
-                    )
-                )
-            }
-
-            if (errorMessage != null) {
-                Text(
-                    text = errorMessage!!,
-                    color = Error,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-
-            if (successMessage != null) {
-                Text(
-                    text = successMessage!!,
-                    color = Success,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium
+                    colors = authTextFieldColors()
                 )
             }
 
@@ -307,7 +312,7 @@ fun ActivationScreen(
     var code by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    val errorMessage by viewModel.errorMessage.collectAsState()
+    var passwordVisible by remember { mutableStateOf(false) }
     val isLoading by viewModel.isLoading.collectAsState()
 
     Surface(
@@ -370,12 +375,7 @@ fun ActivationScreen(
                     singleLine = true,
                     leadingIcon = { Icon(Icons.Default.VpnKey, contentDescription = null, tint = Navy900) },
                     shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Navy900,
-                        unfocusedBorderColor = Border,
-                        focusedContainerColor = SinertegiaWhite,
-                        unfocusedContainerColor = SinertegiaWhite
-                    )
+                    colors = authTextFieldColors()
                 )
             }
 
@@ -392,12 +392,7 @@ fun ActivationScreen(
                     singleLine = true,
                     leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = Navy900) },
                     shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Navy900,
-                        unfocusedBorderColor = Border,
-                        focusedContainerColor = SinertegiaWhite,
-                        unfocusedContainerColor = SinertegiaWhite
-                    )
+                    colors = authTextFieldColors()
                 )
             }
 
@@ -410,26 +405,21 @@ fun ActivationScreen(
                     value = password,
                     onValueChange = { password = it },
                     placeholder = { Text("••••••••", color = Muted) },
-                    visualTransformation = PasswordVisualTransformation(),
+                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = Navy900) },
+                    trailingIcon = {
+                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                            Icon(
+                                imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                contentDescription = if (passwordVisible) "Ocultar contraseña" else "Mostrar contraseña",
+                                tint = Navy900
+                            )
+                        }
+                    },
                     shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Navy900,
-                        unfocusedBorderColor = Border,
-                        focusedContainerColor = SinertegiaWhite,
-                        unfocusedContainerColor = SinertegiaWhite
-                    )
-                )
-            }
-
-            if (errorMessage != null) {
-                Text(
-                    text = errorMessage!!,
-                    color = Error,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium
+                    colors = authTextFieldColors()
                 )
             }
 
@@ -475,8 +465,6 @@ fun RecoveryScreen(
     onBack: () -> Unit
 ) {
     var email by remember { mutableStateOf("") }
-    val successMessage by viewModel.successMessage.collectAsState()
-    val errorMessage by viewModel.errorMessage.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
 
     Surface(
@@ -539,20 +527,8 @@ fun RecoveryScreen(
                     singleLine = true,
                     leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = Navy900) },
                     shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Navy900,
-                        unfocusedBorderColor = Border,
-                        focusedContainerColor = SinertegiaWhite,
-                        unfocusedContainerColor = SinertegiaWhite
-                    )
+                    colors = authTextFieldColors()
                 )
-            }
-
-            if (successMessage != null) {
-                Text(successMessage!!, color = Success, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
-            }
-            if (errorMessage != null) {
-                Text(errorMessage!!, color = Error, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
             }
 
             Spacer(modifier = Modifier.height(8.dp))

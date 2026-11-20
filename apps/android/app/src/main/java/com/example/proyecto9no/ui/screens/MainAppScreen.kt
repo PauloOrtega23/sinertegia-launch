@@ -2,7 +2,6 @@ package com.example.proyecto9no.ui.screens
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.widget.Toast
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
@@ -72,8 +71,6 @@ fun MainAppScreen(
     val deliverables by viewModel.deliverables.collectAsState()
     val selectedRequest by viewModel.selectedRequest.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
-    val errorMessage by viewModel.errorMessage.collectAsState()
-    val successMessage by viewModel.successMessage.collectAsState()
     val documentToOpen by viewModel.documentToOpen.collectAsState()
     val context = LocalContext.current
 
@@ -86,7 +83,7 @@ fun MainAppScreen(
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             })
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(context, "Archivo descargado; no hay una aplicación compatible para abrirlo.", Toast.LENGTH_LONG).show()
+            viewModel.showWarning("Archivo descargado; no hay una aplicación compatible para abrirlo.")
         } finally {
             viewModel.documentOpened()
         }
@@ -190,46 +187,7 @@ fun MainAppScreen(
         }
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
-            // Global banners for error or success
             Column(modifier = Modifier.fillMaxSize()) {
-                if (errorMessage != null) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.Error, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(errorMessage!!, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.weight(1f))
-                            IconButton(onClick = { viewModel.clearMessages() }) {
-                                Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = MaterialTheme.colorScheme.onErrorContainer)
-                            }
-                        }
-                    }
-                }
-
-                if (successMessage != null) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(successMessage!!, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.weight(1f))
-                            IconButton(onClick = { viewModel.clearMessages() }) {
-                                Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                            }
-                        }
-                    }
-                }
-
                 Box(modifier = Modifier.fillMaxSize()) {
                     AnimatedContent(
                         targetState = Triple(showNotifications, showAccount, selectedProjectId ?: selectedRequestId ?: if(showCreateRequest) "create_req" else if(showProposeMeeting) "prop_meet" else currentTab.route),
