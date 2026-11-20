@@ -14,7 +14,7 @@ La existencia de código o una compilación correcta no se considera por sí sol
 
 ## Estado reproducible de integración
 
-`scripts/Test-Clients-HttpIntegration.ps1` levanta PostgreSQL 17 con `docker-compose.integration.yml` en `localhost:55532`, base exclusiva `sinertegia_test`, y la API en `127.0.0.1:4010`. El script rechaza URLs distintas, usa secretos y almacenamiento temporales de prueba, aplica `prisma migrate deploy` solo en esa base y detiene el contenedor sin borrar su volumen. No usa credenciales reales ni la base habitual.
+`scripts/Test-Clients-HttpIntegration.ps1` levanta PostgreSQL 17 con `docker-compose.integration.yml` en `localhost:56532`, base exclusiva `sinertegia_test`, y la API en `127.0.0.1:4010`. El script rechaza URLs distintas, usa secretos y almacenamiento temporales de prueba, aplica `prisma migrate deploy` solo en esa base y detiene el contenedor sin borrar su volumen. No usa credenciales reales ni la base habitual.
 
 Resultado más reciente: **5/5 pruebas HTTP de alto nivel aprobadas**. La suite cubre autenticación y recuperación, Clientes, Proyectos, Tareas/Kanban, Chat REST/WebSocket, Productividad, Agenda, Notificaciones, Usuarios, Solicitudes externas, Reportes y Entregables. Cada prueba elimina selectivamente los identificadores ficticios que creó; no se usa `migrate reset`, seed ni borrado de volúmenes.
 

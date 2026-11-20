@@ -9,7 +9,7 @@ Esta guía prueba la **API y la web**, no Android. La versión entregada **no de
 1. **Conserva tu carpeta original** `C:\Users\paulo\Desktop\SinertegiaLaunch`; no sobrescribas el código que pudiera haber modificado Codex desde que preparaste el ZIP.
 2. Extrae `SinertegiaLaunch_ENTREGA_INTEGRAL_REVISION.zip` en una **carpeta distinta** (por ejemplo `C:\Users\paulo\Desktop\SinertegiaLaunch_Pruebas`). Al extraer, confirma cuál carpeta contiene `apps`, `contracts`, `docs` y `scripts`.
 3. Instala y abre Docker Desktop. Usa Node.js 24 LTS o una versión compatible con Next.js 16, Prisma 7 y la sintaxis `--experimental-strip-types`. Comprueba `node -v`, `npm -v` y `docker version`.
-4. No introduzcas credenciales reales ni copies `.env` del proyecto original. **Todas las pruebas descritas aquí usan la base `sinertegia_test` en el puerto 55532.**
+4. No introduzcas credenciales reales ni copies `.env` del proyecto original. **Todas las pruebas descritas aquí usan la base `sinertegia_test` en el puerto 56532.**
 5. Abre PowerShell en la raíz de la copia extraída. Los comandos `npm ci` requieren acceso a Internet para instalar dependencias del registro npm.
 
 ## 1. Instalar y validar sin modificar datos
@@ -45,11 +45,11 @@ Desde la raíz de la copia, con Docker Desktop encendido:
 .\scripts\Test-Clients-HttpIntegration.ps1
 ```
 
-El script fija `DATABASE_URL` y `TEST_DATABASE_URL` a `localhost:55532/sinertegia_test`, arranca PostgreSQL 17 de pruebas, aplica `prisma migrate deploy` **solo en esa base**, inicia API en el puerto **4010**, ejecuta las suites HTTP y detiene los servicios que inició. El volumen de pruebas se conserva; no usa `migrate reset`.
+El script fija `DATABASE_URL` y `TEST_DATABASE_URL` a `localhost:56532/sinertegia_test`, arranca PostgreSQL 17 de pruebas, aplica `prisma migrate deploy` **solo en esa base**, inicia API en el puerto **4010**, ejecuta las suites HTTP y detiene los servicios que inició. El volumen de pruebas se conserva; no usa `migrate reset`.
 
 **Objetivo de la nueva entrega:** seis suites HTTP, incluida `src/meetings/client-flows.http.spec.ts`, que valida propuestas y contrapropuestas de reunión, publicación y revisión de entregables, aislamiento A/B y recuperación de contraseña de cliente. La sexta suite es **nueva y no se ejecutó en el entorno de creación de este ZIP**; no des por aprobada la integración hasta obtener el resultado en tu equipo.
 
-Si el script falla, comparte la salida de PowerShell sin contraseñas. Comprueba también que los puertos 55532 y 4010 estén libres.
+Si el script falla, comparte la salida de PowerShell sin contraseñas. Comprueba también que los puertos 56532 y 4010 estén libres.
 
 ## 3. Abrir la web con datos ficticios en la base aislada
 
@@ -75,7 +75,7 @@ Desde la raíz de la copia:
 
 ```powershell
 cd .\apps\api
-$env:DATABASE_URL = 'postgresql://sinertegia_test:sinertegia_test_only@localhost:55532/sinertegia_test?schema=public'
+$env:DATABASE_URL = 'postgresql://sinertegia_test:sinertegia_test_only@localhost:56532/sinertegia_test?schema=public'
 $env:PORT = '4010'
 $env:JWT_SECRET = 'manual-test-secret-NOT-FOR-PRODUCTION-2026-12345'
 $env:WEB_ORIGIN = 'http://localhost:3000'
@@ -144,7 +144,7 @@ docker compose -p sinertegia-launch-clients-it -f docker-compose.integration.yml
 
 - **`npm ci`**: confirma Internet, versión de Node/npm y que estás en el directorio correspondiente (`apps/api` o `apps/web`).
 - **`PrismaClientValidationError` / `Unknown argument`**: vuelve a ejecutar `npx prisma generate` **después** de instalar dependencias y aplicar las nuevas migraciones en la base aislada.
-- **`P1001` / conexión rechazada**: comprueba Docker y `localhost:55532`.
+- **`P1001` / conexión rechazada**: comprueba Docker y `localhost:56532`.
 - **`EADDRINUSE`**: libera el puerto 4010 o 3000; el script de pruebas no debe dirigirse a otra API.
 - **401 en web**: comprueba las credenciales de `seed`, el secreto JWT de la terminal API y la configuración `API_BASE_URL` de la terminal web.
 - **Error de Next.js / componente**: abre la superposición de error en el navegador y comparte la traza junto con la salida de ambas terminales.

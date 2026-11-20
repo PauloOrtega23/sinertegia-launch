@@ -29,7 +29,7 @@ npm run build
 cd ..\..
 ```
 
-Para pruebas HTTP/WebSocket y migraciones, usa `scripts/Test-Clients-HttpIntegration.ps1`: requiere Docker y su base aislada `sinertegia_test` en puerto 55532. **Revisa primero su contenido y verifica los puertos; no ejecutar sobre la BD habitual.**
+Para pruebas HTTP/WebSocket y migraciones, usa `scripts/Test-Clients-HttpIntegration.ps1`: requiere Docker y su base aislada `sinertegia_test` en puerto 56532. **Revisa primero su contenido y verifica los puertos; no ejecutar sobre la BD habitual.**
 
 ## Web
 

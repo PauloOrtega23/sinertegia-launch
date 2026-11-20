@@ -19,7 +19,7 @@ Monorepositorio de **web interna Next.js**, **API NestJS/Prisma/PostgreSQL** y e
 - `apps/api/prisma`: esquema y migraciones PostgreSQL.
 - `apps/android`: material de integración del compañero responsable de Android; **no se modifica en esta entrega**.
 - `docs`: especificaciones, bitácoras, referencias de Premium v2 y guías.
-- `scripts/Test-Clients-HttpIntegration.ps1`: pruebas de integración contra base **exclusiva** `sinertegia_test` (`localhost:55532`) y API en `4010`.
+- `scripts/Test-Clients-HttpIntegration.ps1`: pruebas de integración contra base **exclusiva** `sinertegia_test` (`localhost:56532`) y API en `4010`.
 
 ## Requisitos
 
