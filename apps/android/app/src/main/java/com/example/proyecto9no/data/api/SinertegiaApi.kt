@@ -5,6 +5,7 @@ import com.google.gson.JsonObject
 import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import okhttp3.ResponseBody
 import retrofit2.http.*
 
 /** Contrato real de la API NestJS. No utiliza los endpoints antiguos ni datos de demostración. */
@@ -32,6 +33,14 @@ interface SinertegiaApi {
 
     @GET("client/deliverables/{id}")
     suspend fun getDeliverableDetail(@Header("Authorization") bearer: String, @Path("id") id: String): Response<JsonObject>
+
+    @Streaming
+    @GET("client/deliverables/{id}/versions/{versionId}/download")
+    suspend fun downloadDeliverableVersion(
+        @Header("Authorization") bearer: String,
+        @Path("id") id: String,
+        @Path("versionId") versionId: String
+    ): Response<ResponseBody>
 
     @POST("client/deliverables/{id}/versions/{versionId}/responses")
     suspend fun respondDeliverable(

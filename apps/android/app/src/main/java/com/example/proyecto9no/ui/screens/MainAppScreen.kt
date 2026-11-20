@@ -1,5 +1,8 @@
 package com.example.proyecto9no.ui.screens
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
@@ -14,8 +17,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -34,6 +41,7 @@ import com.example.proyecto9no.data.model.*
 import com.example.proyecto9no.ui.theme.*
 import com.example.proyecto9no.ui.viewmodel.SinertegiaViewModel
 import androidx.compose.ui.res.painterResource
+import androidx.core.content.FileProvider
 
 sealed class Screen(val route: String, val title: String, val icon: ImageVector) {
     object Home : Screen("home", "Inicio", Icons.Default.Home)
@@ -66,6 +74,23 @@ fun MainAppScreen(
     val isLoading by viewModel.isLoading.collectAsState()
     val errorMessage by viewModel.errorMessage.collectAsState()
     val successMessage by viewModel.successMessage.collectAsState()
+    val documentToOpen by viewModel.documentToOpen.collectAsState()
+    val context = LocalContext.current
+
+    LaunchedEffect(documentToOpen) {
+        val document = documentToOpen ?: return@LaunchedEffect
+        try {
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", document.file)
+            context.startActivity(Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, document.mimeType)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(context, "Archivo descargado; no hay una aplicación compatible para abrirlo.", Toast.LENGTH_LONG).show()
+        } finally {
+            viewModel.documentOpened()
+        }
+    }
 
     val unreadNotifications = notifications.count { !it.isRead }
 
@@ -148,7 +173,7 @@ fun MainAppScreen(
                     items.forEach { screen ->
                         NavigationBarItem(
                             icon = { Icon(screen.icon, contentDescription = screen.title) },
-                            label = { Text(screen.title, fontSize = 11.sp, fontWeight = FontWeight.Medium) },
+                            label = { Text(screen.title, fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) },
                             selected = currentTab == screen,
                             onClick = { currentTab = screen },
                             colors = NavigationBarItemDefaults.colors(
@@ -224,9 +249,14 @@ fun MainAppScreen(
                             showAccount -> AccountScreen(viewModel, onLogout)
                             selectedProjectId != null -> {
                                 if (selectedProject != null) {
-                                    ProjectDetailScreen(selectedProject!!, deliverables, viewModel) { deliverableId, action, comment ->
-                                        viewModel.respondDeliverable(deliverableId, action, comment) {}
-                                    }
+                                    ProjectDetailScreen(
+                                        selectedProject!!,
+                                        deliverables,
+                                        onRespondDeliverable = { deliverableId, versionId, action, comment ->
+                                            viewModel.respondDeliverable(deliverableId, versionId, action, comment) {}
+                                        },
+                                        onDownloadVersion = viewModel::downloadDeliverableVersion
+                                    )
                                 } else {
                                     LoadingIndicator()
                                 }
@@ -313,11 +343,9 @@ fun HomeScreen(
         isLoaded = true
     }
 
-    val avgProgress = if (projects.isNotEmpty()) {
-        projects.map { it.progress }.average().toFloat()
-    } else {
-        0.75f
-    }
+    val knownProgress = projects.mapNotNull { it.progress }
+    val avgProgress = knownProgress.takeIf { it.isNotEmpty() }?.average()?.div(100.0)?.toFloat() ?: 0f
+    val progressAvailable = knownProgress.isNotEmpty()
 
     val animatedProgress by animateFloatAsState(
         targetValue = if (isLoaded) avgProgress else 0f,
@@ -415,8 +443,8 @@ fun HomeScreen(
                                         Text("Proyectos", style = MaterialTheme.typography.labelSmall, color = Muted)
                                     }
                                     Column {
-                                        Text("${(animatedProgress * 100).toInt()}%", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = Gold500)
-                                        Text("Completado", style = MaterialTheme.typography.labelSmall, color = Muted)
+                                        Text(if (progressAvailable) "${(animatedProgress * 100).toInt()}%" else "N/D", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = Gold500)
+                                        Text(if (progressAvailable) "Avance disponible" else "Avance no disponible", style = MaterialTheme.typography.labelSmall, color = Muted)
                                     }
                                 }
                             }
@@ -445,7 +473,7 @@ fun HomeScreen(
                                     )
                                 }
                                 Text(
-                                    text = "${(animatedProgress * 100).toInt()}%",
+                                    text = if (progressAvailable) "${(animatedProgress * 100).toInt()}%" else "N/D",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = Ink
@@ -537,20 +565,24 @@ fun AnimatedProjectItem(
 @Composable
 fun MetricCard(title: String, value: String, icon: ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Card(
-        modifier = modifier.clickable { onClick() },
+        modifier = modifier.fillMaxWidth().clickable { onClick() },
         colors = CardDefaults.cardColors(containerColor = Surface),
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, Border),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp, horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            Icon(icon, contentDescription = null, tint = Navy900)
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Ink)
-            Text(title, style = MaterialTheme.typography.bodySmall, color = Muted)
+            Box(modifier = Modifier.size(36.dp).background(Navy900.copy(alpha = 0.08f), CircleShape), contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, tint = Navy900, modifier = Modifier.size(20.dp))
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1)
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(title, style = MaterialTheme.typography.labelSmall, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         }
     }
 }
@@ -610,15 +642,17 @@ fun ProjectCard(project: ProjectDto, onClick: () -> Unit) {
                 Text(project.description, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
             }
             Spacer(modifier = Modifier.height(12.dp))
-            LinearProgressIndicator(
-                progress = { (project.progress / 100.0).toFloat().coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Avance general", style = MaterialTheme.typography.bodySmall)
-                Text("${project.progress}%", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
-            }
+            project.progress?.let { progress ->
+                LinearProgressIndicator(
+                    progress = { (progress / 100.0).toFloat().coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Avance general", style = MaterialTheme.typography.bodySmall)
+                    Text("${progress}%", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                }
+            } ?: Text("Avance no disponible", style = MaterialTheme.typography.bodySmall, color = Muted)
         }
     }
 }
@@ -656,11 +690,11 @@ fun StatusChip(status: String) {
 fun ProjectDetailScreen(
     project: ProjectDto,
     deliverables: List<DeliverableDto>,
-    viewModel: SinertegiaViewModel,
-    onRespondDeliverable: (String, String, String?) -> Unit
+    onRespondDeliverable: (String, String, String, String?) -> Unit,
+    onDownloadVersion: (String, String) -> Unit
 ) {
     var commentText by remember { mutableStateOf("") }
-    var respondingDeliverableId by remember { mutableStateOf<String?>(null) }
+    var respondingVersionId by remember { mutableStateOf<String?>(null) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -676,12 +710,14 @@ fun ProjectDetailScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(project.description ?: "Sin descripción detallada.", style = MaterialTheme.typography.bodyMedium)
                     Spacer(modifier = Modifier.height(16.dp))
-                    Text("Avance del proyecto: ${project.progress}%", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    LinearProgressIndicator(
-                        progress = { (project.progress / 100.0).toFloat().coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
-                    )
+                    project.progress?.let { progress ->
+                        Text("Avance del proyecto: ${progress}%", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        LinearProgressIndicator(
+                            progress = { (progress / 100.0).toFloat().coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
+                        )
+                    } ?: Text("Avance no disponible", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Muted)
                 }
             }
         }
@@ -705,43 +741,42 @@ fun ProjectDetailScreen(
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         Text("Versiones publicadas: ${deliverable.versions.size}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
-
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                            Button(
-                                onClick = { onRespondDeliverable(deliverable.id, "APPROVE", null) },
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                            ) {
-                                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Aprobar")
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            OutlinedButton(onClick = { respondingDeliverableId = deliverable.id }) {
-                                Text("Corrección")
-                            }
-                        }
-
-                        if (respondingDeliverableId == deliverable.id) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            OutlinedTextField(
-                                value = commentText,
-                                onValueChange = { commentText = it },
-                                label = { Text("Describa las correcciones necesarias") },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                TextButton(onClick = { respondingDeliverableId = null }) {
-                                    Text("Cancelar")
+                        deliverable.versions.forEach { version ->
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+                            Text("Versión ${version.versionNumber} · ${version.reviewStatus}", fontWeight = FontWeight.Bold)
+                            Text(version.fileName, style = MaterialTheme.typography.bodySmall, color = Muted)
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { onDownloadVersion(deliverable.id, version.id) }) {
+                                    Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Descargar")
                                 }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Button(onClick = {
-                                    onRespondDeliverable(deliverable.id, "REQUEST_CORRECTION", commentText)
-                                    respondingDeliverableId = null
-                                    commentText = ""
-                                }) {
-                                    Text("Enviar Corrección")
+                                Button(onClick = { onRespondDeliverable(deliverable.id, version.id, "APPROVE", null) }) {
+                                    Text("Proponer aprobación")
+                                }
+                            }
+                            TextButton(onClick = { respondingVersionId = version.id }) { Text("Solicitar correcciones") }
+                            version.responses.firstOrNull()?.let { response ->
+                                Text("Última respuesta: ${response.decision}", style = MaterialTheme.typography.labelMedium)
+                                response.comment?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                            }
+                            if (respondingVersionId == version.id) {
+                                OutlinedTextField(
+                                    value = commentText,
+                                    onValueChange = { commentText = it },
+                                    label = { Text("Describa las correcciones necesarias") },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                    TextButton(onClick = { respondingVersionId = null }) { Text("Cancelar") }
+                                    Button(
+                                        onClick = {
+                                            onRespondDeliverable(deliverable.id, version.id, "REQUEST_CORRECTION", commentText)
+                                            respondingVersionId = null
+                                            commentText = ""
+                                        },
+                                        enabled = commentText.isNotBlank()
+                                    ) { Text("Enviar corrección") }
                                 }
                             }
                         }
@@ -760,14 +795,14 @@ fun RequestsScreen(
 ) {
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Column {
+            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                 Text("Solicitudes", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text("Atención y seguimiento corporativo", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
             }
-            Button(onClick = onCreateRequest) {
-                Icon(Icons.Default.Add, contentDescription = null)
+            Button(onClick = onCreateRequest, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp), shape = RoundedCornerShape(12.dp)) {
+                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Nueva")
+                Text("Nueva", fontWeight = FontWeight.Bold)
             }
         }
         Spacer(modifier = Modifier.height(16.dp))
@@ -798,6 +833,44 @@ fun RequestsScreen(
 }
 
 @Composable
+fun ProjectSelector(
+    projects: List<ProjectDto>,
+    selectedProjectId: String?,
+    onSelected: (String) -> Unit,
+    label: String = "Proyecto autorizado"
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selected = projects.firstOrNull { it.id == selectedProjectId }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        Box(modifier = Modifier.fillMaxWidth()) {
+            OutlinedCard(
+                modifier = Modifier.fillMaxWidth().clickable(enabled = projects.isNotEmpty()) { expanded = true },
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(selected?.name ?: if (projects.isEmpty()) "No hay proyectos disponibles" else "Selecciona un proyecto", modifier = Modifier.weight(1f))
+                    Icon(Icons.Default.ArrowDropDown, contentDescription = "Abrir selector de proyecto")
+                }
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.fillMaxWidth(0.9f)) {
+                projects.forEach { project ->
+                    DropdownMenuItem(
+                        text = { Text(project.name) },
+                        onClick = { onSelected(project.id); expanded = false },
+                        leadingIcon = { if (project.id == selectedProjectId) Icon(Icons.Default.Check, contentDescription = null) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun CreateRequestScreen(
     projects: List<ProjectDto>,
     viewModel: SinertegiaViewModel,
@@ -812,6 +885,9 @@ fun CreateRequestScreen(
         Text("Nueva Solicitud Corporativa", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Ingrese el asunto y descripción detallada", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
         Spacer(modifier = Modifier.height(24.dp))
+
+        ProjectSelector(projects, selectedProjectId, { selectedProjectId = it })
+        Spacer(modifier = Modifier.height(16.dp))
 
         OutlinedTextField(
             value = subject,
@@ -833,14 +909,14 @@ fun CreateRequestScreen(
 
         Button(
             onClick = {
-                if (subject.isNotBlank() && description.isNotBlank()) {
+                if (subject.isNotBlank() && description.isNotBlank() && selectedProjectId != null) {
                     viewModel.createRequest(subject, description, selectedProjectId) {
                         onSuccess()
                     }
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-            enabled = !isLoading && subject.isNotBlank() && description.isNotBlank()
+            enabled = !isLoading && subject.isNotBlank() && description.isNotBlank() && selectedProjectId != null
         ) {
             if (isLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp))
             else Text("Enviar Solicitud")
@@ -938,14 +1014,14 @@ fun MeetingsScreen(
 ) {
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Column {
+            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                 Text("Reuniones Virtuales", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text("Coordinación y alternativas de horario", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
             }
-            Button(onClick = onPropose) {
-                Icon(Icons.Default.Add, contentDescription = null)
+            Button(onClick = onPropose, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp), shape = RoundedCornerShape(12.dp)) {
+                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Proponer")
+                Text("Proponer", fontWeight = FontWeight.Bold)
             }
         }
         Spacer(modifier = Modifier.height(16.dp))
@@ -962,9 +1038,11 @@ fun MeetingsScreen(
                                 StatusChip(meeting.status)
                             }
                             Spacer(modifier = Modifier.height(8.dp))
-                            Text("Fecha propuesta: ${meeting.proposedDate}", style = MaterialTheme.typography.bodyMedium)
+                            Text("Proyecto: ${meeting.projectName}", style = MaterialTheme.typography.bodySmall, color = Muted)
+                            Text("Inicio: ${meeting.proposedStart}", style = MaterialTheme.typography.bodyMedium)
+                            Text("Fin: ${meeting.proposedEnd}", style = MaterialTheme.typography.bodyMedium)
 
-                            if (!meeting.alternativeDate.isNullOrEmpty()) {
+                            if (!meeting.alternativeStart.isNullOrEmpty() && !meeting.alternativeEnd.isNullOrEmpty()) {
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Surface(
                                     color = MaterialTheme.colorScheme.secondaryContainer,
@@ -972,7 +1050,8 @@ fun MeetingsScreen(
                                 ) {
                                     Column(modifier = Modifier.padding(12.dp)) {
                                         Text("Contrapropuesta Staff:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                                        Text(meeting.alternativeDate, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                        Text("Inicio: ${meeting.alternativeStart}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                        Text("Fin: ${meeting.alternativeEnd}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
                                         Spacer(modifier = Modifier.height(8.dp))
                                         Button(
                                             onClick = { onRespondAlternative(meeting.id) },
@@ -1068,7 +1147,8 @@ fun WheelNumberPicker(
 @Composable
 fun DateTimePickerDialog(
     onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
+    onConfirm: (String) -> Unit,
+    title: String
 ) {
     var step by remember { mutableStateOf(1) } // 1 = Date, 2 = Time
     val datePickerState = rememberDatePickerState()
@@ -1085,7 +1165,8 @@ fun DateTimePickerDialog(
             onDismissRequest = onDismiss,
             confirmButton = {
                 Button(
-                    onClick = { step = 2 },
+                    onClick = { if (datePickerState.selectedDateMillis != null) step = 2 },
+                    enabled = datePickerState.selectedDateMillis != null,
                     modifier = Modifier.height(44.dp)
                 ) {
                     Text("Siguiente: Elegir Hora")
@@ -1104,7 +1185,7 @@ fun DateTimePickerDialog(
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text("Seleccione la Fecha de la Cita", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 Spacer(modifier = Modifier.height(16.dp))
                 DatePicker(
                     state = datePickerState,
@@ -1154,28 +1235,16 @@ fun DateTimePickerDialog(
             confirmButton = {
                 Button(
                     onClick = {
-                        val millis = datePickerState.selectedDateMillis
-                        val dateStr = if (millis != null) {
-                            val formatter = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
-                            formatter.format(java.util.Date(millis))
-                        } else {
-                              val formatter = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
-                              formatter.format(java.util.Date())
-                        }
-
                         var hour24 = selectedHour.toIntOrNull() ?: 10
                         if (selectedAmPm.uppercase() == "PM" && hour24 < 12) hour24 += 12
                         if (selectedAmPm.uppercase() == "AM" && hour24 == 12) hour24 = 0
 
-                        val hourFormatted = String.format(java.util.Locale.getDefault(), "%02d", hour24)
-                        val minFormatted = selectedMinute.padStart(2, '0')
-
-                        val isoDateTime = "${dateStr}T${hourFormatted}:${minFormatted}:00.000Z"
-                        onConfirm(isoDateTime)
+                        val millis = datePickerState.selectedDateMillis ?: return@Button
+                        onConfirm(localDateTimeToIso(millis, hour24, selectedMinute.toInt()))
                     },
                     modifier = Modifier.height(44.dp)
                 ) {
-                    Text("Confirmar Cita")
+                    Text("Confirmar")
                 }
             },
             dismissButton = {
@@ -1195,24 +1264,31 @@ fun ProposeMeetingScreen(
     onSuccess: () -> Unit
 ) {
     var title by remember { mutableStateOf("") }
-    var date by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    var start by remember { mutableStateOf("") }
+    var end by remember { mutableStateOf("") }
     var selectedProjectId by remember { mutableStateOf<String?>(null) }
-    var showDateTimePicker by remember { mutableStateOf(false) }
+    var activePicker by remember { mutableStateOf<String?>(null) }
+    val validInterval = start.isNotBlank() && end.isNotBlank() && meetingEndIsAfterStart(start, end)
 
-    if (showDateTimePicker) {
+    if (activePicker != null) {
         DateTimePickerDialog(
-            onDismiss = { showDateTimePicker = false },
+            onDismiss = { activePicker = null },
             onConfirm = { selectedDateTime ->
-                date = selectedDateTime
-                showDateTimePicker = false
-            }
+                if (activePicker == "start") start = selectedDateTime else end = selectedDateTime
+                activePicker = null
+            },
+            title = if (activePicker == "start") "Seleccione el inicio" else "Seleccione el fin"
         )
     }
 
-    Column(modifier = Modifier.fillMaxWidth().padding(24.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp)) {
         Text("Proponer Reunión Virtual", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Solicite fecha y hora para sesión con personal de Sinertegia", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
         Spacer(modifier = Modifier.height(24.dp))
+
+        ProjectSelector(projects, selectedProjectId, { selectedProjectId = it })
+        Spacer(modifier = Modifier.height(16.dp))
 
         OutlinedTextField(
             value = title,
@@ -1224,34 +1300,62 @@ fun ProposeMeetingScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         OutlinedTextField(
-            value = date,
-            onValueChange = { date = it },
-            label = { Text("Fecha y Hora seleccionada") },
-            placeholder = { Text("Toque para abrir calendario y hora") },
+            value = description,
+            onValueChange = { description = it },
+            label = { Text("Descripción opcional") },
+            modifier = Modifier.fillMaxWidth(),
+            minLines = 2
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+
+        OutlinedTextField(
+            value = start,
+            onValueChange = {},
+            label = { Text("Inicio") },
+            placeholder = { Text("Seleccione fecha y hora inicial") },
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { showDateTimePicker = true },
+                .clickable { activePicker = "start" },
             enabled = true,
             readOnly = true,
             trailingIcon = {
-                IconButton(onClick = { showDateTimePicker = true }) {
-                    Icon(Icons.Default.Event, contentDescription = "Seleccionar fecha y hora")
+                IconButton(onClick = { activePicker = "start" }) {
+                    Icon(Icons.Default.Event, contentDescription = "Seleccionar fecha y hora inicial")
                 }
             },
             singleLine = true
         )
+        Spacer(modifier = Modifier.height(12.dp))
+        OutlinedTextField(
+            value = end,
+            onValueChange = {},
+            label = { Text("Fin") },
+            placeholder = { Text("Seleccione fecha y hora final") },
+            modifier = Modifier.fillMaxWidth().clickable { activePicker = "end" },
+            enabled = true,
+            readOnly = true,
+            trailingIcon = {
+                IconButton(onClick = { activePicker = "end" }) {
+                    Icon(Icons.Default.Event, contentDescription = "Seleccionar fecha y hora final")
+                }
+            },
+            singleLine = true
+        )
+        if (start.isNotBlank() && end.isNotBlank() && !validInterval) {
+            Text("La hora final debe ser posterior a la inicial.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
         Spacer(modifier = Modifier.height(24.dp))
 
         Button(
             onClick = {
-                if (title.isNotBlank() && date.isNotBlank()) {
-                    viewModel.proposeMeeting(title, date, selectedProjectId) {
+                if (title.isNotBlank() && validInterval && selectedProjectId != null) {
+                    viewModel.proposeMeeting(title, description.ifBlank { null }, start, end, selectedProjectId) {
                         onSuccess()
                     }
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-            enabled = !isLoading && title.isNotBlank() && date.isNotBlank()
+            enabled = !isLoading && title.isNotBlank() && selectedProjectId != null && validInterval
         ) {
             if (isLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp))
             else Text("Enviar Propuesta")

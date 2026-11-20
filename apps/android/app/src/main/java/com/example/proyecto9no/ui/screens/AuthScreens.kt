@@ -518,7 +518,7 @@ fun RecoveryScreen(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    "Enlace temporal a su correo registrado",
+                    "Solicita instrucciones de recuperación sin revelar si la cuenta existe",
                     style = MaterialTheme.typography.bodySmall,
                     color = Muted
                 )
@@ -572,7 +572,7 @@ fun RecoveryScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("Enviar Enlace Temporal", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = SinertegiaWhite)
+                        Text("Solicitar instrucciones", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = SinertegiaWhite)
                         Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = Gold500, modifier = Modifier.size(18.dp))
                     }
                 }

@@ -33,7 +33,7 @@ data class ProjectDto(
     val name: String,
     val description: String?,
     val status: String,
-    val progress: Double,
+    val progress: Double?,
     val companyId: String
 )
 
@@ -49,9 +49,19 @@ data class DeliverableDto(
 data class DeliverableVersionDto(
     val id: String,
     val versionNumber: Int,
-    val fileUrl: String,
+    val fileName: String,
+    val mimeType: String,
+    val sizeBytes: Long,
+    val reviewStatus: String,
     val createdAt: String,
-    val createdBy: String
+    val responses: List<DeliverableResponseDto>
+)
+
+data class DeliverableResponseDto(
+    val id: String,
+    val decision: String,
+    val comment: String?,
+    val createdAt: String
 )
 
 data class DeliverableActionRequest(
@@ -89,16 +99,22 @@ data class CreateCommentDto(
 data class MeetingDto(
     val id: String,
     val title: String,
-    val proposedDate: String,
+    val description: String?,
+    val projectName: String,
+    val proposedStart: String,
+    val proposedEnd: String,
     val status: String, // PENDIENTE, CONFIRMADA, RECHAZADA, ALTERNATIVA_PROPUESTA
     val virtualLink: String?,
-    val alternativeDate: String?
+    val alternativeStart: String?,
+    val alternativeEnd: String?
 )
 
 data class ProposeMeetingDto(
     val title: String,
-    val proposedDate: String,
-    val projectId: String?
+    val description: String?,
+    val start: String,
+    val end: String,
+    val projectId: String
 )
 
 data class MeetingActionRequest(

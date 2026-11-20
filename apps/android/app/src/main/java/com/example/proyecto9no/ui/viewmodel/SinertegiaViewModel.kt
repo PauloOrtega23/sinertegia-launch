@@ -7,17 +7,26 @@ import com.example.proyecto9no.data.api.SinertegiaApi
 import com.example.proyecto9no.data.model.*
 import com.example.proyecto9no.data.repository.SessionManager
 import com.example.proyecto9no.data.repository.SinertegiaRepository
+import com.example.proyecto9no.data.repository.ApiHttpException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.io.File
+import java.util.UUID
+
+data class OpenDocument(val file: File, val mimeType: String)
 
 class SinertegiaViewModel(application: Application) : AndroidViewModel(application) {
+    private val app = application
     private val sessionManager = SessionManager(application)
     private val api = SinertegiaApi.create()
     private val repository = SinertegiaRepository(api)
 
     val isLoggedIn: Boolean get() = sessionManager.authToken != null
+
+    private val _sessionActive = MutableStateFlow(isLoggedIn)
+    val sessionActive: StateFlow<Boolean> = _sessionActive.asStateFlow()
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
@@ -54,6 +63,9 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
     private val _notifications = MutableStateFlow<List<NotificationDto>>(emptyList())
     val notifications: StateFlow<List<NotificationDto>> = _notifications.asStateFlow()
 
+    private val _documentToOpen = MutableStateFlow<OpenDocument?>(null)
+    val documentToOpen: StateFlow<OpenDocument?> = _documentToOpen.asStateFlow()
+
     init {
         if (isLoggedIn) {
             loadDashboardData()
@@ -63,6 +75,18 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
     fun clearMessages() {
         _errorMessage.value = null
         _successMessage.value = null
+    }
+
+    fun documentOpened() { _documentToOpen.value = null }
+
+    private fun handleFailure(error: Throwable?, fallback: String) {
+        if (error is ApiHttpException && error.statusCode == 401) {
+            sessionManager.clearSession()
+            _sessionActive.value = false
+            _errorMessage.value = error.message
+            return
+        }
+        _errorMessage.value = error?.message ?: fallback
     }
 
     fun activateAccount(code: String, email: String, pass: String, onComplete: (Boolean) -> Unit) {
@@ -76,11 +100,12 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
                 sessionManager.authToken = res.token
                 sessionManager.userEmail = res.user.email
                 sessionManager.userName = res.user.name
+                _sessionActive.value = true
                 _successMessage.value = "¡Cuenta activada con éxito!"
                 loadDashboardData()
                 onComplete(true)
             } else {
-                _errorMessage.value = result.exceptionOrNull()?.message ?: "Error al activar cuenta"
+                handleFailure(result.exceptionOrNull(), "Error al activar cuenta")
                 onComplete(false)
             }
         }
@@ -97,11 +122,12 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
                 sessionManager.authToken = res.token
                 sessionManager.userEmail = res.user.email
                 sessionManager.userName = res.user.name
+                _sessionActive.value = true
                 _successMessage.value = "Sesión iniciada correctamente"
                 loadDashboardData()
                 onComplete(true)
             } else {
-                _errorMessage.value = result.exceptionOrNull()?.message ?: "Credenciales inválidas"
+                handleFailure(result.exceptionOrNull(), "Credenciales inválidas")
                 onComplete(false)
             }
         }
@@ -109,6 +135,7 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
 
     fun logout() {
         sessionManager.clearSession()
+        _sessionActive.value = false
         _projects.value = emptyList()
         _requests.value = emptyList()
         _meetings.value = emptyList()
@@ -122,9 +149,9 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
             val result = repository.recoverPassword(email)
             _isLoading.value = false
             if (result.isSuccess) {
-                _successMessage.value = "Enlace de recuperación enviado al correo"
+                _successMessage.value = "Si la cuenta existe, recibirás instrucciones por el medio configurado."
             } else {
-                _errorMessage.value = result.exceptionOrNull()?.message ?: "Error al enviar recuperación"
+                handleFailure(result.exceptionOrNull(), "No fue posible solicitar la recuperación")
             }
         }
     }
@@ -132,22 +159,27 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
     fun loadDashboardData() {
         val token = sessionManager.authToken ?: return
         viewModelScope.launch {
+            _isLoading.value = true
+            _errorMessage.value = null
             // Load projects
             repository.getClientProjects(token)
                 .onSuccess { list -> _projects.value = list }
-                .onFailure { _errorMessage.value = "Proyectos: ${it.message ?: "Error de API"}" }
+                .onFailure { handleFailure(it, "No fue posible cargar los proyectos") }
+            if (!_sessionActive.value) { _isLoading.value = false; return@launch }
             // Load requests
             repository.getClientRequests(token)
                 .onSuccess { list -> _requests.value = list }
-                .onFailure { if (_errorMessage.value == null) _errorMessage.value = "Solicitudes: ${it.message ?: "Error de API"}" }
+                .onFailure { if (_errorMessage.value == null) handleFailure(it, "No fue posible cargar las solicitudes") }
+            if (!_sessionActive.value) { _isLoading.value = false; return@launch }
             // Load meetings
             repository.getClientMeetings(token)
                 .onSuccess { list -> _meetings.value = list }
-                .onFailure { if (_errorMessage.value == null) _errorMessage.value = "Reuniones: ${it.message ?: "Error de API"}" }
+                .onFailure { if (_errorMessage.value == null) handleFailure(it, "No fue posible cargar las reuniones") }
             // Load notifications
             repository.getNotifications(token).onSuccess { list ->
                 _notifications.value = list
             }
+            _isLoading.value = false
         }
     }
 
@@ -156,26 +188,43 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             repository.getProjectDetail(token, projectId)
                 .onSuccess { proj -> _selectedProject.value = proj }
-                .onFailure { _errorMessage.value = it.message ?: "Error al obtener el proyecto" }
+                .onFailure { handleFailure(it, "Error al obtener el proyecto") }
             repository.getProjectDeliverables(token, projectId)
                 .onSuccess { dels -> _deliverables.value = dels }
-                .onFailure { _errorMessage.value = it.message ?: "Error al obtener entregables" }
+                .onFailure { handleFailure(it, "Error al obtener entregables") }
         }
     }
 
-    fun respondDeliverable(deliverableId: String, action: String, comment: String?, onComplete: () -> Unit) {
+    fun respondDeliverable(deliverableId: String, versionId: String, action: String, comment: String?, onComplete: () -> Unit) {
         val token = sessionManager.authToken ?: return
         viewModelScope.launch {
             _isLoading.value = true
-            val result = repository.respondDeliverable(token, deliverableId, action, comment)
+            val result = repository.respondDeliverable(token, deliverableId, versionId, action, comment)
             _isLoading.value = false
             if (result.isSuccess) {
                 _successMessage.value = "Respuesta registrada con éxito"
                 selectedProject.value?.id?.let { loadProjectDetail(it) }
                 onComplete()
             } else {
-                _errorMessage.value = result.exceptionOrNull()?.message ?: "Error al registrar respuesta"
+                handleFailure(result.exceptionOrNull(), "Error al registrar respuesta")
             }
+        }
+    }
+
+    fun downloadDeliverableVersion(deliverableId: String, versionId: String) {
+        val token = sessionManager.authToken ?: return
+        viewModelScope.launch {
+            _isLoading.value = true
+            val result = repository.downloadDeliverableVersion(token, deliverableId, versionId)
+            _isLoading.value = false
+            result.onSuccess { document ->
+                val directory = File(app.cacheDir, "authorized-deliverables").apply { mkdirs() }
+                val safeName = document.fileName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(120).ifBlank { "entregable" }
+                val file = File(directory, "${UUID.randomUUID()}-$safeName")
+                file.writeBytes(document.bytes)
+                _documentToOpen.value = OpenDocument(file, document.mimeType)
+                _successMessage.value = "Archivo descargado de forma segura"
+            }.onFailure { handleFailure(it, "No fue posible descargar el archivo") }
         }
     }
 
@@ -190,7 +239,7 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
                 loadDashboardData()
                 onComplete()
             } else {
-                _errorMessage.value = result.exceptionOrNull()?.message ?: "Error al crear solicitud"
+                handleFailure(result.exceptionOrNull(), "Error al crear solicitud")
             }
         }
     }
@@ -200,7 +249,7 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             repository.getRequestDetail(token, requestId)
                 .onSuccess { req -> _selectedRequest.value = req }
-                .onFailure { _errorMessage.value = it.message ?: "Error al obtener la solicitud" }
+                .onFailure { handleFailure(it, "Error al obtener la solicitud") }
         }
     }
 
@@ -211,23 +260,23 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
             if (result.isSuccess) {
                 loadRequestDetail(requestId)
             } else {
-                _errorMessage.value = result.exceptionOrNull()?.message ?: "Error al comentar"
+                handleFailure(result.exceptionOrNull(), "Error al comentar")
             }
         }
     }
 
-    fun proposeMeeting(title: String, proposedDate: String, projectId: String?, onComplete: () -> Unit) {
+    fun proposeMeeting(title: String, description: String?, start: String, end: String, projectId: String?, onComplete: () -> Unit) {
         val token = sessionManager.authToken ?: return
         viewModelScope.launch {
             _isLoading.value = true
-            val result = repository.proposeMeeting(token, title, proposedDate, projectId)
+            val result = repository.proposeMeeting(token, title, description, start, end, projectId)
             _isLoading.value = false
             if (result.isSuccess) {
                 _successMessage.value = "Reunión propuesta correctamente"
                 loadDashboardData()
                 onComplete()
             } else {
-                _errorMessage.value = result.exceptionOrNull()?.message ?: "Error al proponer reunión"
+                handleFailure(result.exceptionOrNull(), "Error al proponer reunión")
             }
         }
     }
@@ -240,7 +289,7 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
                 _successMessage.value = "Respuesta de reunión guardada"
                 loadDashboardData()
             } else {
-                _errorMessage.value = result.exceptionOrNull()?.message ?: "Error al responder reunión"
+                handleFailure(result.exceptionOrNull(), "Error al responder reunión")
             }
         }
     }

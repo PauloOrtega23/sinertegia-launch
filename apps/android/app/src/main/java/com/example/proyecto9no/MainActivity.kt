@@ -18,17 +18,17 @@ class MainActivity : ComponentActivity() {
         setContent {
             PROYECTO9NOTheme {
                 val viewModel: SinertegiaViewModel = viewModel()
-                var isLoggedIn by remember { mutableStateOf(viewModel.isLoggedIn) }
+                val isLoggedIn by viewModel.sessionActive.collectAsState()
 
                 if (isLoggedIn) {
                     MainAppScreen(
                         viewModel = viewModel,
-                        onLogout = { isLoggedIn = false }
+                        onLogout = { viewModel.logout() }
                     )
                 } else {
                     AuthRootScreen(
                         viewModel = viewModel,
-                        onLoggedIn = { isLoggedIn = true }
+                        onLoggedIn = { /* sessionActive cambia al completar el login */ }
                     )
                 }
             }

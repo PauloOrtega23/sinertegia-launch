@@ -4,10 +4,19 @@ import com.example.proyecto9no.data.api.SinertegiaApi
 import com.example.proyecto9no.data.model.*
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import retrofit2.Response
 import java.util.Locale
+
+class ApiHttpException(val statusCode: Int, message: String) : IllegalStateException(message)
+
+data class DownloadedDocument(
+    val fileName: String,
+    val mimeType: String,
+    val bytes: ByteArray
+)
 
 /** Datos reales. Un fallo HTTP, de credenciales o de red NUNCA se convierte en éxito ficticio. */
 class SinertegiaRepository(private val api: SinertegiaApi) {
@@ -15,8 +24,23 @@ class SinertegiaRepository(private val api: SinertegiaApi) {
 
     private fun <T> Response<T>.required(): T {
         if (!isSuccessful) {
-            // No se imprimen tokens, datos de solicitud ni cuerpo de error en registros.
-            throw IllegalStateException("La API respondió HTTP ${code()}. Verifica tus datos o conexión.")
+            val apiMessage = runCatching {
+                val value = JsonParser.parseString(errorBody()?.string().orEmpty()).asJsonObject.get("message")
+                when {
+                    value == null || value.isJsonNull -> null
+                    value.isJsonArray -> value.asJsonArray.joinToString(". ") { it.asString }
+                    else -> value.asString
+                }
+            }.getOrNull()?.takeIf { it.isNotBlank() }
+            val message = when (code()) {
+                400 -> apiMessage ?: "Revisa los datos enviados."
+                401 -> "Tu sesión expiró. Inicia sesión nuevamente."
+                403 -> "No tienes permiso para realizar esta operación."
+                404 -> apiMessage ?: "No se encontró el registro solicitado."
+                else -> "La API respondió HTTP ${code()}. Intenta nuevamente."
+            }
+            // No se imprimen tokens, datos de solicitud ni cuerpos de error en registros.
+            throw ApiHttpException(code(), message)
         }
         return body() ?: throw IllegalStateException("La API devolvió una respuesta vacía")
     }
@@ -71,8 +95,7 @@ class SinertegiaRepository(private val api: SinertegiaApi) {
 
     private fun project(o: JsonObject): ProjectDto = ProjectDto(
         o.string("id"), o.string("nombre"), o.optional("descripcion"),
-        o.string("estado"), o.number("avancePorcentaje")
-            ?: throw IllegalStateException("No hay porcentaje de avance aprobado (P-01); no se mostrará 0% inventado"), ""
+        o.string("estado"), o.number("avancePorcentaje"), ""
     )
 
     suspend fun getClientProjects(token: String): Result<List<ProjectDto>> = withContext(Dispatchers.IO) {
@@ -89,9 +112,22 @@ class SinertegiaRepository(private val api: SinertegiaApi) {
             o.string("id"), o.string("nombre"), o.optional("descripcion"), o.child("proyecto").string("id"),
             versions.firstOrNull()?.string("estadoRevision") ?: "SIN_VERSIONES",
             versions.map { v ->
-                DeliverableVersionDto(v.string("id"), v.get("numeroVersion")?.asInt ?: 0,
-                    "", // Descarga autenticada pendiente: no se expone una URL pública insegura.
-                    v.string("submittedAt"), "Equipo Sinertegia")
+                val file = v.child("archivo")
+                DeliverableVersionDto(
+                    id = v.string("id"),
+                    versionNumber = v.get("numeroVersion")?.asInt ?: 0,
+                    fileName = file.string("nombreOriginal"),
+                    mimeType = file.string("mimeType"),
+                    sizeBytes = file.optional("tamanoBytes")?.toLongOrNull() ?: 0L,
+                    reviewStatus = v.string("estadoRevision"),
+                    createdAt = v.string("submittedAt"),
+                    responses = v.array("respuestas").objects().map { response ->
+                        DeliverableResponseDto(
+                            response.string("id"), response.string("decision"),
+                            response.optional("comentario"), response.string("createdAt")
+                        )
+                    }
+                )
             }
         )
     }
@@ -106,17 +142,44 @@ class SinertegiaRepository(private val api: SinertegiaApi) {
         }
     }
 
-    suspend fun respondDeliverable(token: String, deliverableId: String, action: String, comment: String?): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun downloadDeliverableVersion(
+        token: String,
+        deliverableId: String,
+        versionId: String
+    ): Result<DownloadedDocument> = withContext(Dispatchers.IO) {
         runCatching {
-            val version = api.getDeliverableDetail(bearer(token), deliverableId).required()
-                .array("versiones").objects().firstOrNull()
-                ?: throw IllegalStateException("No hay versiones publicadas para revisar")
+            val response = api.downloadDeliverableVersion(bearer(token), deliverableId, versionId)
+            val body = response.required()
+            val disposition = response.headers()["Content-Disposition"].orEmpty()
+            val encodedName = Regex("filename\\*=UTF-8''([^;]+)", RegexOption.IGNORE_CASE)
+                .find(disposition)?.groupValues?.getOrNull(1)
+            val fallbackName = Regex("filename=\\\"?([^;\\\"]+)", RegexOption.IGNORE_CASE)
+                .find(disposition)?.groupValues?.getOrNull(1)
+            val fileName = runCatching {
+                java.net.URLDecoder.decode(encodedName ?: fallbackName ?: "entregable", "UTF-8")
+            }.getOrDefault("entregable")
+            DownloadedDocument(
+                fileName = fileName.substringAfterLast('/').substringAfterLast('\\'),
+                mimeType = response.headers()["Content-Type"] ?: "application/octet-stream",
+                bytes = body.bytes()
+            )
+        }
+    }
+
+    suspend fun respondDeliverable(
+        token: String,
+        deliverableId: String,
+        versionId: String,
+        action: String,
+        comment: String?
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
             val decision = when (action) {
                 "APPROVE" -> "APPROVE"
                 "REQUEST_CORRECTION", "CHANGES_REQUESTED" -> "CHANGES_REQUESTED"
                 else -> throw IllegalArgumentException("Acción de revisión desconocida")
             }
-            api.respondDeliverable(bearer(token), deliverableId, version.string("id"),
+            api.respondDeliverable(bearer(token), deliverableId, versionId,
                 mapOf("decision" to decision, "comentario" to comment)).required()
             Unit
         }
@@ -165,24 +228,42 @@ class SinertegiaRepository(private val api: SinertegiaApi) {
     }
 
     private fun meeting(o: JsonObject): MeetingDto = MeetingDto(
-        o.string("id"), o.string("titulo"), o.string("inicioPropuesto"),
+        o.string("id"), o.string("titulo"), o.optional("descripcion"),
+        o.getAsJsonObject("proyecto")?.string("nombre").orEmpty(),
+        o.string("inicioPropuesto"), o.string("finPropuesto"),
         when (o.string("estado")) {
             "PROPOSED" -> "PENDIENTE"
             "CONFIRMED" -> "CONFIRMADA"
             "REJECTED" -> "RECHAZADA"
             "COUNTERPROPOSED" -> "ALTERNATIVA_PROPUESTA"
             else -> o.string("estado")
-        }, o.optional("enlaceVirtual"), o.optional("inicioAlternativo")
+        }, o.optional("enlaceVirtual"), o.optional("inicioAlternativo"), o.optional("finAlternativo")
     )
 
     suspend fun getClientMeetings(token: String): Result<List<MeetingDto>> = withContext(Dispatchers.IO) {
         runCatching { api.getClientMeetings(bearer(token)).required().array("data").objects().map(::meeting) }
     }
 
-    suspend fun proposeMeeting(token: String, title: String, proposedDate: String, projectId: String?): Result<MeetingDto> = withContext(Dispatchers.IO) {
-        // NestJS exige inicio y fin. La pantalla solo recoge una fecha/hora.
-        // No inventar duración de reunión sin la regla de negocio P-06.
-        Result.failure(UnsupportedOperationException("La API requiere inicio y fin; la pantalla Android aún no solicita la duración (P-06)"))
+    suspend fun proposeMeeting(
+        token: String,
+        title: String,
+        description: String?,
+        start: String,
+        end: String,
+        projectId: String?
+    ): Result<MeetingDto> = withContext(Dispatchers.IO) {
+        runCatching {
+            require(!projectId.isNullOrBlank()) { "Selecciona un proyecto para proponer la reunión" }
+            require(start.isNotBlank() && end.isNotBlank()) { "Selecciona el inicio y el fin de la reunión" }
+            val body = mutableMapOf(
+                "proyectoId" to projectId,
+                "titulo" to title.trim(),
+                "inicio" to start,
+                "fin" to end
+            )
+            description?.trim()?.takeIf { it.isNotBlank() }?.let { body["descripcion"] = it }
+            meeting(api.proposeMeeting(bearer(token), body).required())
+        }
     }
 
     suspend fun respondMeeting(token: String, meetingId: String, action: String): Result<MeetingDto> = withContext(Dispatchers.IO) {
