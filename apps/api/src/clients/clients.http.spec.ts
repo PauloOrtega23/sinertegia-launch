@@ -207,6 +207,12 @@ test("HTTP Clientes: contactos, archivos, invitaciones y aislamiento empresarial
     const clientLogin = await jsonRequest("POST", "/client-auth/login", { clienteId: companyA, correo: contact.correo, password: clientPassword });
     assert.equal(clientLogin.status, 201);
     assert.equal((await jsonRequest("POST", "/client-auth/login", { clienteId: companyB, correo: contact.correo, password: clientPassword })).status, 401, "la cuenta no cruza empresas");
+    const mobileLogin = await jsonRequest("POST", "/client-auth/mobile/login", { correo: contact.correo, password: clientPassword });
+    assert.equal(mobileLogin.status, 201, "Android inicia sesión sin recibir clienteId desde la interfaz");
+    assert.equal((await jsonRequest("POST", "/client-auth/mobile/login", { correo: contact.correo, password: "incorrecta" })).status, 401);
+    const mobileRecovery = await jsonRequest("POST", "/client-auth/password/mobile-forgot", { correo: contact.correo });
+    assert.equal(mobileRecovery.status, 201);
+    assert.match((await mobileRecovery.json() as { message: string }).message, /Si la cuenta existe/i, "la recuperación móvil no afirma que se envió correo");
     const me = await request("/client/me", { headers: bearer(clientAccess.accessToken) });
     assert.equal(me.status, 200);
     assert.equal((await me.json() as { cliente: { id: string } }).cliente.id, companyA);
@@ -220,6 +226,7 @@ test("HTTP Clientes: contactos, archivos, invitaciones y aislamiento empresarial
     assert.equal((await jsonRequest("POST", "/client-auth/activate", { token: revokedInvitation.activationToken, codigo: revokedInvitation.activationCode, password: clientPassword })).status, 401);
   } finally {
     await prisma.auditoriaEvento.deleteMany({ where: { OR: [{ actorId: { in: userIds } }, { entidadId: { in: clientIds } }] } });
+    await prisma.recuperacionPasswordCliente.deleteMany({ where: { cuenta: { clienteId: { in: clientIds } } } });
     await prisma.cuentaCliente.deleteMany({ where: { clienteId: { in: clientIds } } });
     await prisma.invitacionCliente.deleteMany({ where: { clienteId: { in: clientIds } } });
     await prisma.archivoCliente.deleteMany({ where: { clienteId: { in: clientIds } } });

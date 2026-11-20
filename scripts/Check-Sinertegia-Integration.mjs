@@ -13,7 +13,7 @@ const check=(name,ok)=>{console.log(`${ok?'OK':'FALLA'}: ${name}`); if(ok)passed
 check('Android declara INTERNET',androidManifest.includes('android.permission.INTERNET'));
 check('Android usa BuildConfig para base URL',api.includes('BuildConfig.API_BASE_URL'));
 check('Android sin mock token',!repo.includes('mock_test_token')&&!repo.includes('mockProjects()'));
-check('Android no convierte fallos HTTP en éxitos',repo.includes('throw IllegalStateException("La API respondió HTTP'));
+check('Android no convierte fallos HTTP en éxitos',repo.includes('throw ApiHttpException(code(), message)')&&!repo.includes('Result.success('));
 check('Web no alterada por comprobador',existsSync(join(root,'apps/web/package.json')));
 check('Nuevo login móvil registrado',moduleFile.includes('ClientMobileAuthController'));
 check('Login móvil real protegido por contraseña',read('apps/api/src/mobile/client-mobile-auth.controller.ts').includes('argon2.verify'));

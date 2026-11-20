@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Sinertegia Launch API — primer incremento
-  version: 0.9.2
+  version: 0.9.3
   description: Rutas implementadas y verificadas contra el entorno aislado; las decisiones empresariales pendientes se documentan por separado.
 servers:
   - url: http://localhost:4000/api/v1
@@ -552,6 +552,30 @@ paths:
       responses:
         '201': { description: Token de cuenta cliente limitado a su empresa }
         '401': { description: Credenciales inválidas }
+  /client-auth/mobile/login:
+    post:
+      tags: [client-auth]
+      security: []
+      summary: Inicio de sesión Android de contacto cliente
+      description: Identifica una única cuenta cliente activa por correo. No acepta credenciales ADMIN o INTEGRANTE y emite un JWT CLIENT de 15 minutos sin refresh.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [correo, password]
+              properties:
+                correo: { type: string, format: email, maxLength: 160 }
+                password: { type: string, format: password, minLength: 1 }
+      responses:
+        '201':
+          description: Token CLIENT limitado al clienteId de la cuenta
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientMobileSession' }
+        '400': { description: Formato de credenciales inválido }
+        '401': { description: Credenciales inválidas o cuenta no disponible }
   /client/me:
     get:
       security: [{ bearerAuth: [] }]
@@ -1020,6 +1044,24 @@ paths:
                 correo: { type: string, format: email }
       responses:
         '201': { description: Respuesta indistinguible; testToken solo en entorno test }
+  /client-auth/password/mobile-forgot:
+    post:
+      tags: [client-auth]
+      security: []
+      summary: Solicita recuperación desde Android sin requerir clienteId
+      description: La respuesta es genérica. Solo inicia entrega cuando el correo identifica exactamente una cuenta cliente activa y existe un proveedor configurado.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [correo]
+              properties:
+                correo: { type: string, format: email, maxLength: 160 }
+      responses:
+        '201': { description: Solicitud aceptada de forma no enumerable; no confirma que se haya enviado correo }
+        '400': { description: Correo inválido }
   /client-auth/password/reset:
     post:
       tags: [client-auth]
@@ -1214,6 +1256,13 @@ components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
   schemas:
+    ClientMobileSession:
+      type: object
+      required: [accessToken, tokenType, expiresIn]
+      properties:
+        accessToken: { type: string, description: JWT con kind CLIENT; no debe registrarse ni incluirse en URLs }
+        tokenType: { type: string, enum: [Bearer] }
+        expiresIn: { type: integer, enum: [900] }
     ClientMeetingInput:
       type: object
       required: [proyectoId, titulo, inicio, fin]

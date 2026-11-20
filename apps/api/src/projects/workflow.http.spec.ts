@@ -196,6 +196,10 @@ test("HTTP Proyectos y Tareas: reglas, permisos, relaciones y auditoría", async
     assert.equal(await prisma.mensajeChat.count({where:{clientMessageId}}),1,"la reconexión no duplica mensajes con el mismo identificador de cliente");
     leadSocket.disconnect();outsiderSocket.disconnect();
 
+    await prisma.proyectoMiembro.update({where:{proyectoId_usuarioId:{proyectoId:project.id,usuarioId:collaborator.id}},data:{activo:false,leftAt:new Date()}});
+    assert.equal((await request(`/chat/tasks/${parentId}`, { headers: bearer(collaboratorToken) })).status, 403, "revocar la membresía retira el acceso al chat aunque siga como colaborador");
+    await prisma.proyectoMiembro.update({where:{proyectoId_usuarioId:{proyectoId:project.id,usuarioId:collaborator.id}},data:{activo:true,leftAt:null}});
+
     const dependencyA = (await createTask({ titulo: "Dependencia A" })).item!.id;
     const dependencyB = (await createTask({ titulo: "Dependencia B" })).item!.id;
     assert.equal((await jsonRequest("POST", `/tasks/${dependencyB}/dependencies`, { dependeDeId: dependencyA }, leadToken)).status, 201);
