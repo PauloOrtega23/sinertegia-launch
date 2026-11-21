@@ -36,10 +36,11 @@ import { ClientProjectsController } from "./clients/client-projects.controller";
 import { ClientPasswordRecoveryController } from "./clients/client-password-recovery.controller";
 import { ClientMobileAuthController } from "./mobile/client-mobile-auth.controller";
 import { ClientMobileSessionService } from "./mobile/client-mobile-session.service";
+import { ClientNotificationsController } from "./notifications/client-notifications.controller";
 
 @Module({
   imports: [JwtModule.register({ secret: process.env.JWT_SECRET ?? "", signOptions: { expiresIn: "15m" } })],
-  controllers: [HealthController, AuthController, PasswordRecoveryController, ClientsController, ClientManagementController, ClientAuthController, ClientMobileAuthController, ClientSessionController, ProjectsController, TasksController, TaskCollaborationController, DashboardController, UsersController, ChatController, ProductivityController, AgendaController, NotificationsController, RequestsController, ClientRequestsController, ReportsController, DeliverablesController, MeetingsController, ClientMeetingsController, ClientDeliverablesController, ClientProjectsController, ClientPasswordRecoveryController],
+  controllers: [HealthController, AuthController, PasswordRecoveryController, ClientsController, ClientManagementController, ClientAuthController, ClientMobileAuthController, ClientSessionController, ProjectsController, TasksController, TaskCollaborationController, DashboardController, UsersController, ChatController, ProductivityController, AgendaController, NotificationsController, ClientNotificationsController, RequestsController, ClientRequestsController, ReportsController, DeliverablesController, MeetingsController, ClientMeetingsController, ClientDeliverablesController, ClientProjectsController, ClientPasswordRecoveryController],
   providers: [PrismaService, AuthService, AuthGuard, AuditService, ClientFileStorageService, ClientAuthGuard, ClientMobileSessionService, ChatService, ChatGateway, ReportsService, PasswordResetDeliveryService],
 })
 export class AppModule {}

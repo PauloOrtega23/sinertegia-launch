@@ -108,6 +108,14 @@ test("HTTP Solicitudes externas: aislamiento empresarial y seguimiento autorizad
     assert.equal(assignResponse.status, 200);
     assert.equal((await jsonRequest("PATCH", `/requests/${created.id}`, { estado: "IN_PROGRESS" }, memberToken)).status, 200);
     assert.equal((await jsonRequest("POST", `/requests/${created.id}/comments`, { contenido: "Seguimiento del integrante" }, memberToken)).status, 201);
+    const clientNotificationsResponse = await request("/client/notifications", { headers: bearer(companyAToken) });
+    assert.equal(clientNotificationsResponse.status, 200);
+    const clientNotifications = await clientNotificationsResponse.json() as { data: Array<{ id: string; tipo: string }> };
+    const staffReply = clientNotifications.data.find(item => item.tipo === "REQUEST_STAFF_REPLY");
+    assert.ok(staffReply, "la respuesta interna debe notificar a la cuenta cliente propietaria");
+    assert.equal((await request("/client/notifications", { headers: bearer(companyBToken) }).then(response => response.json()) as { data: unknown[] }).data.length, 0);
+    assert.equal((await jsonRequest("PATCH", `/client/notifications/${staffReply.id}/read`, {}, companyBToken)).status, 404);
+    assert.equal((await jsonRequest("PATCH", `/client/notifications/${staffReply.id}/read`, {}, companyAToken)).status, 200);
     assert.equal((await jsonRequest("POST", `/client/requests/${created.id}/comments`, { contenido: "Respuesta de la empresa" }, companyAToken)).status, 201);
 
     const clientDetail = await request(`/client/requests/${created.id}`, { headers: bearer(companyAToken) });
@@ -125,6 +133,7 @@ test("HTTP Solicitudes externas: aislamiento empresarial y seguimiento autorizad
   } finally {
     await prisma.auditoriaEvento.deleteMany({ where: { OR: [{ entidadTipo: "Solicitud", entidadId: { in: requestIds } }, { actorId: { in: userIds } }] } });
     await prisma.notificacion.deleteMany({where:{solicitudId:{in:requestIds}}});
+    await prisma.notificacionCliente.deleteMany({where:{solicitudId:{in:requestIds}}});
     await prisma.solicitudComentario.deleteMany({ where: { solicitudId: { in: requestIds } } });
     await prisma.solicitud.deleteMany({ where: { id: { in: requestIds } } });
     await prisma.proyecto.updateMany({ where: { id: { in: projectIds } }, data: { responsableId: null } });

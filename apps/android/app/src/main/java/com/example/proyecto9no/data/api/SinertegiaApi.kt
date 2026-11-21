@@ -78,6 +78,15 @@ interface SinertegiaApi {
     @POST("client/meetings/{id}/accept-alternative")
     suspend fun acceptAlternative(@Header("Authorization") bearer: String, @Path("id") id: String): Response<JsonObject>
 
+    @GET("client/notifications")
+    suspend fun getClientNotifications(@Header("Authorization") bearer: String): Response<JsonObject>
+
+    @PATCH("client/notifications/{id}/read")
+    suspend fun markClientNotificationRead(
+        @Header("Authorization") bearer: String,
+        @Path("id") id: String
+    ): Response<JsonObject>
+
     companion object {
         fun create(baseUrl: String = BuildConfig.API_BASE_URL): SinertegiaApi {
             require(baseUrl.endsWith("/api/v1/")) { "API base URL debe terminar en /api/v1/" }

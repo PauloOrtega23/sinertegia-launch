@@ -1140,6 +1140,36 @@ paths:
         '200': { description: Datos públicos autorizados de un proyecto }
         '401': { description: Token CLIENT inválido }
         '404': { description: Proyecto ajeno o inexistente }
+  /client/notifications:
+    get:
+      tags: [client-notifications]
+      security: [{ bearerAuth: [] }]
+      summary: Lista notificaciones de negocio de la cuenta cliente autenticada
+      description: No incluye notificaciones internas ni mensajes emergentes locales de Android.
+      responses:
+        '200':
+          description: Hasta 100 notificaciones propias, ordenadas de más reciente a más antigua
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ClientNotification' }
+        '401': { description: Token CLIENT inválido }
+  /client/notifications/{id}/read:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    patch:
+      tags: [client-notifications]
+      security: [{ bearerAuth: [] }]
+      summary: Marca como leída una notificación de la cuenta actual
+      responses:
+        '200': { description: Notificación propia actualizada de forma idempotente }
+        '401': { description: Token CLIENT inválido }
+        '404': { description: Notificación inexistente o perteneciente a otra cuenta }
   /client/meetings:
     get:
       tags: [client-meetings]
@@ -1311,6 +1341,20 @@ components:
       additionalProperties: false
       properties:
         refreshToken: { type: string, minLength: 30, writeOnly: true }
+    ClientNotification:
+      type: object
+      required: [id, tipo, titulo, mensaje, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        tipo: { type: string, maxLength: 40 }
+        titulo: { type: string, maxLength: 160 }
+        mensaje: { type: string }
+        proyectoId: { type: string, format: uuid, nullable: true }
+        solicitudId: { type: string, format: uuid, nullable: true }
+        reunionId: { type: string, format: uuid, nullable: true }
+        entregableId: { type: string, format: uuid, nullable: true }
+        createdAt: { type: string, format: date-time }
+        leidaEn: { type: string, format: date-time, nullable: true }
     ClientMeetingInput:
       type: object
       required: [proyectoId, titulo, inicio, fin]

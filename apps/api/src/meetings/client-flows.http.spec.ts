@@ -42,7 +42,7 @@ test("HTTP Reuniones, Entregables y proyectos cliente: ACL A/B, publicación y a
       const login=await fetch(`${api}/api/v1/client-auth/login`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({clienteId:client.id,correo,password})});
       assert.equal(login.status,201);
       const token=(await login.json() as {accessToken:string}).accessToken;
-      return {client,project,token};
+      return {client,project,account,token};
     };
     const A=await createCompany("A"),B=await createCompany("B");
     const projects = await get("/client/projects",A.token);
@@ -60,6 +60,14 @@ test("HTTP Reuniones, Entregables y proyectos cliente: ACL A/B, publicación y a
     const counter=await send("PATCH",`/meetings/${meeting.id}/respond`,{accion:"COUNTER",inicioAlternativo:"2026-12-11T10:00:00-06:00",finAlternativo:"2026-12-11T11:00:00-06:00"},internalToken);
     assert.equal(counter.status,200);
     assert.equal((await counter.json() as {estado:string}).estado,"COUNTERPROPOSED");
+    const meetingNotifications=await get("/client/notifications",A.token);
+    assert.equal(meetingNotifications.status,200);
+    const meetingNotificationBody=await meetingNotifications.json() as {data:Array<{id:string;tipo:string;leidaEn:string|null}>};
+    const meetingNotification=meetingNotificationBody.data.find(item=>item.tipo==="MEETING_COUNTERPROPOSAL");
+    assert.ok(meetingNotification,"la contrapropuesta debe notificar a la cuenta que creó la reunión");
+    assert.equal((await get("/client/notifications",B.token).then(response=>response.json()) as {data:unknown[]}).data.length,0,"otra empresa no recibe la notificación");
+    assert.equal((await send("PATCH",`/client/notifications/${meetingNotification.id}/read`,{},B.token)).status,404,"otra cuenta no puede marcar la notificación");
+    assert.equal((await send("PATCH",`/client/notifications/${meetingNotification.id}/read`,{},A.token)).status,200);
     assert.equal((await send("POST",`/client/meetings/${meeting.id}/accept-alternative`,{},B.token)).status,404);
     const accepted=await send("POST",`/client/meetings/${meeting.id}/accept-alternative`,{},A.token);
     assert.equal(accepted.status,201);
@@ -77,6 +85,8 @@ test("HTTP Reuniones, Entregables y proyectos cliente: ACL A/B, publicación y a
     const version=await versionCreate.json() as {id:string;archivo:{id:string}};fileIds.push(version.archivo.id);
     assert.equal((await get(`/client/deliverables/${deliverable.id}`,A.token)).status,404,"versiones privadas no se publican por accidente");
     assert.equal((await send("PATCH",`/deliverables/${deliverable.id}/versions/${version.id}/publish`,{},internalToken)).status,200);
+    const publishedNotifications=await get("/client/notifications",A.token).then(response=>response.json()) as {data:Array<{tipo:string}>};
+    assert.ok(publishedNotifications.data.some(item=>item.tipo==="DELIVERABLE_PUBLISHED"),"publicar al cliente crea una notificación real");
     assert.equal((await get(`/client/deliverables/${deliverable.id}`,B.token)).status,404,"otra empresa no consulta entregables publicados");
     const clientDetail=await get(`/client/deliverables/${deliverable.id}`,A.token);
     assert.equal(clientDetail.status,200);
@@ -110,6 +120,7 @@ test("HTTP Reuniones, Entregables y proyectos cliente: ACL A/B, publicación y a
   } finally {
     await prisma.auditoriaEvento.deleteMany({where:{OR:[{actorId:{in:userIds}},{entidadTipo:"Reunion",entidadId:{in:meetingIds}},{entidadTipo:"Entregable",entidadId:{in:deliverableIds}}]}});
     await prisma.notificacion.deleteMany({where:{proyectoId:{in:projectIds}}});
+    await prisma.notificacionCliente.deleteMany({where:{proyectoId:{in:projectIds}}});
     await prisma.respuestaEntregable.deleteMany({where:{version:{entregableId:{in:deliverableIds}}}});
     await prisma.entregableVersion.deleteMany({where:{entregableId:{in:deliverableIds}}});
     await prisma.entregable.deleteMany({where:{id:{in:deliverableIds}}});

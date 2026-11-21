@@ -402,10 +402,24 @@ class SinertegiaRepository(
     }
 
     suspend fun getNotifications(token: String): Result<List<NotificationDto>> = withContext(Dispatchers.IO) {
-        Result.failure(UnsupportedOperationException("Notificaciones para clientes pendientes de implementación en API"))
+        runCatching {
+            authenticated(token) { api.getClientNotifications(bearer(it)) }
+                .array("data").objects().map { item ->
+                    NotificationDto(
+                        id = item.string("id"),
+                        title = item.string("titulo"),
+                        message = item.string("mensaje"),
+                        isRead = item.get("leidaEn")?.let { !it.isJsonNull } ?: false,
+                        createdAt = item.string("createdAt")
+                    )
+                }
+        }
     }
 
     suspend fun markNotificationRead(token: String, notificationId: String): Result<Unit> = withContext(Dispatchers.IO) {
-        Result.failure(UnsupportedOperationException("Lectura de notificaciones cliente no implementada"))
+        runCatching {
+            authenticated(token) { api.markClientNotificationRead(bearer(it), notificationId) }
+            Unit
+        }
     }
 }

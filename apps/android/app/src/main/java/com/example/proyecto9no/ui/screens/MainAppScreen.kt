@@ -69,6 +69,8 @@ fun MainAppScreen(
     val requests by viewModel.requests.collectAsState()
     val meetings by viewModel.meetings.collectAsState()
     val notifications by viewModel.notifications.collectAsState()
+    val notificationsLoading by viewModel.notificationsLoading.collectAsState()
+    val notificationsError by viewModel.notificationsError.collectAsState()
     val projectDetailState by viewModel.projectDetailState.collectAsState()
     val requestDetailState by viewModel.requestDetailState.collectAsState()
     val commentSubmitting by viewModel.commentSubmitting.collectAsState()
@@ -205,9 +207,13 @@ fun MainAppScreen(
                         @Suppress("UNUSED_EXPRESSION")
                         state
                         when {
-                            showNotifications -> NotificationsScreen(notifications) { notifId ->
-                                viewModel.markNotificationRead(notifId)
-                            }
+                            showNotifications -> NotificationsScreen(
+                                notifications = notifications,
+                                isLoading = notificationsLoading,
+                                error = notificationsError,
+                                onRetry = viewModel::refreshNotifications,
+                                onMarkRead = viewModel::markNotificationRead
+                            )
                             showAccount -> AccountScreen(viewModel, onLogout)
                             selectedProjectId != null -> {
                                 when (val detailState = projectDetailState) {
@@ -1460,6 +1466,9 @@ fun ProposeMeetingScreen(
 @Composable
 fun NotificationsScreen(
     notifications: List<NotificationDto>,
+    isLoading: Boolean,
+    error: String?,
+    onRetry: () -> Unit,
     onMarkRead: (String) -> Unit
 ) {
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1469,7 +1478,27 @@ fun NotificationsScreen(
             Spacer(modifier = Modifier.height(8.dp))
         }
 
-        if (notifications.isEmpty()) {
+        if (isLoading && notifications.isEmpty()) {
+            item {
+                Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            }
+        } else if (error != null && notifications.isEmpty()) {
+            item {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("No se pudieron cargar las notificaciones", fontWeight = FontWeight.Bold)
+                        Text(error, style = MaterialTheme.typography.bodyMedium)
+                        OutlinedButton(onClick = onRetry) {
+                            Icon(Icons.Default.Refresh, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Reintentar")
+                        }
+                    }
+                }
+            }
+        } else if (notifications.isEmpty()) {
             item {
                 EmptyStateCard("No tiene notificaciones pendientes.")
             }

@@ -75,6 +75,14 @@ export class MeetingsController {
         enlaceVirtual: body.enlaceVirtual ?? null, motivoRechazo: state === "REJECTED" ? body.motivo ?? null : null,
       } });
       if (!changed.count) throw new BadRequestException("Esta propuesta ya fue atendida");
+      await tx.notificacionCliente.create({ data: {
+        destinatarioCuentaId: row.propuestaPor.id,
+        tipo: body.accion === "COUNTER" ? "MEETING_COUNTERPROPOSAL" : "MEETING_STATUS_CHANGED",
+        titulo: body.accion === "COUNTER" ? "Nueva contrapropuesta de reunión" : "Estado de reunión actualizado",
+        mensaje: row.titulo,
+        proyectoId: row.proyectoId,
+        reunionId: row.id,
+      } });
       await this.audit.record(req.user.id, "RESPOND_MEETING", "Reunion", id, { estado: state, accion: body.accion }, tx);
       return tx.reunion.findUniqueOrThrow({ where: { id }, include: view });
     });

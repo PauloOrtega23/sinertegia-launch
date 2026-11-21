@@ -149,6 +149,31 @@ class SinertegiaRepositoryTest {
         assertEquals("Cliente QA", reloaded.comments.single().authorName)
     }
 
+    @Test fun `client notifications use real server data and preserve read state`() = runBlocking {
+        server.enqueue(json("""{"data":[
+          {"id":"n1","titulo":"Nueva respuesta","mensaje":"Solicitud QA","leidaEn":null,"createdAt":"2026-11-21T10:00:00Z"},
+          {"id":"n2","titulo":"Entregable publicado","mensaje":"Documento QA","leidaEn":"2026-11-21T11:00:00Z","createdAt":"2026-11-21T10:30:00Z"}
+        ]}"""))
+
+        val notifications = repository.getNotifications("token").getOrThrow()
+
+        assertEquals(2, notifications.size)
+        assertFalse(notifications[0].isRead)
+        assertTrue(notifications[1].isRead)
+        assertEquals("/api/v1/client/notifications", server.takeRequest().path)
+    }
+
+    @Test fun `marking client notification read uses the authenticated endpoint`() = runBlocking {
+        server.enqueue(json("""{"id":"n1","leidaEn":"2026-11-21T11:00:00Z"}"""))
+
+        repository.markNotificationRead("token", "n1").getOrThrow()
+
+        val request = server.takeRequest()
+        assertEquals("PATCH", request.method)
+        assertEquals("/api/v1/client/notifications/n1/read", request.path)
+        assertEquals("Bearer token", request.getHeader("Authorization"))
+    }
+
     @Test fun `meeting proposal sends explicit start end and description`() = runBlocking {
         val start = "2099-11-21T10:00:00-06:00"
         val end = meetingEndFromStart(start, 60, TimeZone.getTimeZone("America/Mexico_City"))

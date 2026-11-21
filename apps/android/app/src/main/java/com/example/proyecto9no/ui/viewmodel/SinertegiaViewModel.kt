@@ -202,6 +202,10 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
     // Notifications
     private val _notifications = MutableStateFlow<List<NotificationDto>>(emptyList())
     val notifications: StateFlow<List<NotificationDto>> = _notifications.asStateFlow()
+    private val _notificationsLoading = MutableStateFlow(false)
+    val notificationsLoading: StateFlow<Boolean> = _notificationsLoading.asStateFlow()
+    private val _notificationsError = MutableStateFlow<String?>(null)
+    val notificationsError: StateFlow<String?> = _notificationsError.asStateFlow()
 
     private val _documentToOpen = MutableStateFlow<OpenDocument?>(null)
     val documentToOpen: StateFlow<OpenDocument?> = _documentToOpen.asStateFlow()
@@ -252,6 +256,8 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
         commentSubmission.finish()
         _meetings.value = emptyList()
         _notifications.value = emptyList()
+        _notificationsLoading.value = false
+        _notificationsError.value = null
         _documentToOpen.value = null
         File(app.cacheDir, "authorized-deliverables").listFiles()?.forEach { file ->
             runCatching { file.delete() }
@@ -392,11 +398,38 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
                     if (!failureReported) handleFailure(it, "No fue posible cargar las reuniones")
                 }
             // Load notifications
-            repository.getNotifications(token).onSuccess { list ->
-                if (sessionGeneration.isCurrent(generation)) _notifications.value = list
-            }
+            loadNotifications(token, generation)
             if (sessionGeneration.isCurrent(generation)) _isLoading.value = false
         }
+    }
+
+    private suspend fun loadNotifications(token: String, generation: Long) {
+        if (!sessionGeneration.isCurrent(generation)) return
+        _notificationsLoading.value = true
+        _notificationsError.value = null
+        repository.getNotifications(token)
+            .onSuccess { list ->
+                if (sessionGeneration.isCurrent(generation)) {
+                    _notifications.value = list
+                    _notificationsLoading.value = false
+                }
+            }
+            .onFailure { error ->
+                if (sessionGeneration.isCurrent(generation)) {
+                    _notificationsLoading.value = false
+                    _notificationsError.value = if (error is ApiHttpException) {
+                        error.message ?: "No fue posible cargar las notificaciones."
+                    } else {
+                        "No fue posible cargar las notificaciones. Intenta nuevamente."
+                    }
+                }
+            }
+    }
+
+    fun refreshNotifications() {
+        val token = sessionManager.authToken ?: return
+        val generation = sessionGeneration.capture()
+        viewModelScope.launch { loadNotifications(token, generation) }
     }
 
     fun loadProjectDetail(projectId: String) {
@@ -621,9 +654,15 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
         val token = sessionManager.authToken ?: return
         val generation = sessionGeneration.capture()
         viewModelScope.launch {
-            repository.markNotificationRead(token, notificationId).onSuccess {
-                if (sessionGeneration.isCurrent(generation)) loadDashboardData()
-            }
+            repository.markNotificationRead(token, notificationId)
+                .onSuccess {
+                    if (sessionGeneration.isCurrent(generation)) refreshNotifications()
+                }
+                .onFailure { error ->
+                    if (sessionGeneration.isCurrent(generation)) {
+                        handleFailure(error, "No fue posible actualizar la notificación")
+                    }
+                }
         }
     }
 }

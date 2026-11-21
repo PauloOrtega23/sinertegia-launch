@@ -210,6 +210,7 @@ model Proyecto {
   acuerdos            Acuerdo[]
   incidencias         Incidencia[]
   notificaciones      Notificacion[]
+  notificacionesCliente NotificacionCliente[]
   contribucionesProductividad ContribucionProductividad[]
   reuniones          Reunion[]
   @@index([clienteId, estado])
@@ -252,6 +253,7 @@ model Solicitud {
   asignadoA        Usuario?  @relation("SolicitudAsignadaA", fields: [asignadoAId], references: [id], onDelete: Restrict)
   comentarios      SolicitudComentario[]
   notificaciones   Notificacion[]
+  notificacionesCliente NotificacionCliente[]
   @@index([proyectoId, estado])
   @@index([cuentaClienteId, estado])
   @@index([asignadoAId, estado])
@@ -466,6 +468,7 @@ model CuentaCliente {
   reunionesPropuestas Reunion[] @relation("ReunionPropietarioCliente")
   reunionesConfirmadas Reunion[] @relation("ReunionAceptacionCliente")
   respuestasEntregable RespuestaEntregable[]
+  notificacionesCliente NotificacionCliente[]
   @@index([clienteId, activo])
   @@map("cuenta_cliente")
 }
@@ -548,6 +551,7 @@ model Entregable {
   creadoPor    Usuario  @relation(fields: [creadoPorId], references: [id], onDelete: Restrict)
   versiones    EntregableVersion[]
   notificaciones Notificacion[]
+  notificacionesCliente NotificacionCliente[]
   @@index([proyectoId])
   @@index([tareaId])
   @@map("entregable")
@@ -601,6 +605,7 @@ model Reunion {
   propuestaPor        CuentaCliente @relation("ReunionPropietarioCliente", fields: [propuestaPorId], references: [id], onDelete: Restrict)
   respondidaPor       Usuario? @relation("ReunionRespuestaInterna", fields: [respondidaPorId], references: [id], onDelete: Restrict)
   aceptadaPor         CuentaCliente? @relation("ReunionAceptacionCliente", fields: [aceptadaPorId], references: [id], onDelete: Restrict)
+  notificacionesCliente NotificacionCliente[]
   @@index([proyectoId, inicioPropuesto])
   @@index([estado, inicioPropuesto])
   @@map("reunion")
@@ -715,6 +720,30 @@ model Notificacion {
   incidencia     Incidencia? @relation(fields: [incidenciaId], references: [id], onDelete: Restrict)
   @@index([destinatarioId, leidaEn, createdAt])
   @@map("notificacion")
+}
+
+// Bandeja persistente exclusiva de cuentas CLIENT. Se mantiene separada de
+// Notificacion para no mezclar destinatarios internos con cuentas Android.
+model NotificacionCliente {
+  id                    String    @id @default(uuid()) @db.Uuid
+  destinatarioCuentaId  String    @map("destinatario_cuenta_id") @db.Uuid
+  tipo                  String    @db.VarChar(40)
+  titulo                String    @db.VarChar(160)
+  mensaje               String    @db.Text
+  proyectoId            String?   @map("proyecto_id") @db.Uuid
+  solicitudId           String?   @map("solicitud_id") @db.Uuid
+  reunionId             String?   @map("reunion_id") @db.Uuid
+  entregableId          String?   @map("entregable_id") @db.Uuid
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  leidaEn               DateTime? @map("leida_en") @db.Timestamptz(6)
+  destinatarioCuenta    CuentaCliente @relation(fields: [destinatarioCuentaId], references: [id], onDelete: Restrict)
+  proyecto              Proyecto? @relation(fields: [proyectoId], references: [id], onDelete: Restrict)
+  solicitud             Solicitud? @relation(fields: [solicitudId], references: [id], onDelete: Restrict)
+  reunion               Reunion? @relation(fields: [reunionId], references: [id], onDelete: Restrict)
+  entregable            Entregable? @relation(fields: [entregableId], references: [id], onDelete: Restrict)
+  @@index([destinatarioCuentaId, leidaEn, createdAt])
+  @@index([proyectoId, createdAt])
+  @@map("notificacion_cliente")
 }
 
 model ConversacionChat {
