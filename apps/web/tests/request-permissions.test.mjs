@@ -23,3 +23,10 @@ test("Reuniones forma parte de las rutas autenticadas", () => {
   const proxy = readFileSync(resolve(import.meta.dirname, "..", "proxy.ts"), "utf8");
   assert.match(proxy, /"\/meetings\/:path\*"/);
 });
+
+test("el enlace virtual conserva el campo URL opcional con una etiqueta simple", () => {
+  const page = readFileSync(resolve(import.meta.dirname, "..", "app", "meetings", "page.tsx"), "utf8");
+  assert.match(page, /<label>Enlace virtual<input name="enlaceVirtual" type="url"/);
+  assert.match(page, /maxLength=\{2048\}/);
+  assert.doesNotMatch(page, /Enlace virtual \(HTTPS, opcional\)/);
+});

@@ -39,7 +39,7 @@ export default async function MeetingsPage({ searchParams }: {
           {canRespond && <form action={respondMeeting.bind(null, item.id)} className="meetingForm">
             <h3>Responder propuesta</h3>
             <div className="meetingFormRow"><label>Inicio de alternativa · hora de Ciudad de México<input name="inicioAlternativo" type="datetime-local" /></label><label>Fin de alternativa · hora de Ciudad de México<input name="finAlternativo" type="datetime-local" /></label></div>
-            <label>Enlace virtual (HTTPS, opcional)<input name="enlaceVirtual" type="url" placeholder="https://meet.example.com/..." maxLength={2048}/></label>
+            <label>Enlace virtual<input name="enlaceVirtual" type="url" placeholder="https://meet.example.com/..." maxLength={2048}/></label>
             <label>Motivo de rechazo (opcional)<textarea name="motivo" rows={2} maxLength={500} /></label>
             <div className="meetingActions"><button className="btn" type="submit" name="accion" value="ACCEPT">Aceptar horario</button><button className="btn btnSecondary" type="submit" name="accion" value="COUNTER">Proponer alternativa</button><button className="btn btnSecondary" type="submit" name="accion" value="REJECT">Rechazar</button></div>
             <p className="meetingHint">Una contrapropuesta no se considera confirmada hasta que la acepte la cuenta cliente desde Android.</p>
