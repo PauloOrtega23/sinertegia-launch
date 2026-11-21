@@ -1,6 +1,7 @@
 package com.example.proyecto9no.data.model
 
 import java.text.SimpleDateFormat
+import java.text.ParsePosition
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -8,6 +9,8 @@ import java.util.TimeZone
 
 private const val API_DATE_TIME_PATTERN = "yyyy-MM-dd'T'HH:mm:ssXXX"
 private const val API_DATE_TIME_MILLIS_PATTERN = "yyyy-MM-dd'T'HH:mm:ss.SSSXXX"
+private const val CIVIL_DATE_PATTERN = "yyyy-MM-dd"
+private const val DATE_UNAVAILABLE = "Fecha no disponible"
 private val SPANISH_MEXICO = Locale.forLanguageTag("es-MX")
 private val UTC: TimeZone = TimeZone.getTimeZone("UTC")
 
@@ -17,12 +20,18 @@ private fun apiDateTimeFormat(timeZone: TimeZone? = null) =
         if (timeZone != null) this.timeZone = timeZone
     }
 
-private fun parseMeetingDateTime(value: String): Date? =
-    listOf(API_DATE_TIME_PATTERN, API_DATE_TIME_MILLIS_PATTERN).firstNotNullOfOrNull { pattern ->
-        runCatching {
-            SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }.parse(value)
-        }.getOrNull()
-    }
+private fun parseExact(value: String, pattern: String, timeZone: TimeZone? = null): Date? {
+    val position = ParsePosition(0)
+    val parsed = SimpleDateFormat(pattern, Locale.US).apply {
+        isLenient = false
+        if (timeZone != null) this.timeZone = timeZone
+    }.parse(value, position)
+    return parsed?.takeIf { position.index == value.length }
+}
+
+private fun parseApiDateTime(value: String): Date? =
+    listOf(API_DATE_TIME_PATTERN, API_DATE_TIME_MILLIS_PATTERN)
+        .firstNotNullOfOrNull { pattern -> parseExact(value, pattern) }
 
 data class MeetingStartSelection(
     val selectedDateMillis: Long? = null,
@@ -77,7 +86,7 @@ fun meetingEndFromStart(
     timeZone: TimeZone = TimeZone.getDefault()
 ): String {
     require(durationMinutes > 0) { "La duración debe ser mayor que cero" }
-    val startInstant = parseMeetingDateTime(start)
+    val startInstant = parseApiDateTime(start)
         ?: throw IllegalArgumentException("Fecha de inicio inválida")
     val end = Calendar.getInstance(timeZone, Locale.US).apply {
         isLenient = false
@@ -88,24 +97,32 @@ fun meetingEndFromStart(
 }
 
 fun meetingStartIsNotPast(start: String, nowMillis: Long = System.currentTimeMillis()): Boolean =
-    parseMeetingDateTime(start)?.time?.let { it >= nowMillis } ?: false
+    parseApiDateTime(start)?.time?.let { it >= nowMillis } ?: false
 
-fun formatMeetingDateTime(
-    value: String,
+fun formatDateTime(
+    value: String?,
     timeZone: TimeZone = TimeZone.getDefault()
 ): String {
-    val instant = parseMeetingDateTime(value) ?: return "Horario no disponible"
+    val instant = value?.takeIf(String::isNotBlank)?.let(::parseApiDateTime) ?: return DATE_UNAVAILABLE
     return normalizeSpanishPeriod(SimpleDateFormat("d 'de' MMMM 'de' yyyy 'a las' h:mm a", SPANISH_MEXICO).apply {
         this.timeZone = timeZone
     }.format(instant))
 }
 
-fun formatMeetingDate(selectedDateMillis: Long): String =
+fun formatCivilDate(value: String?): String {
+    if (value.isNullOrBlank()) return DATE_UNAVAILABLE
+    val date = parseExact(value, CIVIL_DATE_PATTERN, UTC) ?: return DATE_UNAVAILABLE
+    return SimpleDateFormat("d 'de' MMMM 'de' yyyy", SPANISH_MEXICO).apply {
+        timeZone = UTC
+    }.format(date)
+}
+
+fun formatDatePickerDate(selectedDateMillis: Long): String =
     SimpleDateFormat("d 'de' MMMM 'de' yyyy", SPANISH_MEXICO).apply {
         timeZone = UTC
     }.format(Date(selectedDateMillis))
 
-fun formatMeetingTime(hour: Int, minute: Int): String {
+fun formatTime(hour: Int, minute: Int): String {
     require(hour in 0..23 && minute in 0..59) { "Hora local inválida" }
     val value = Calendar.getInstance(UTC, SPANISH_MEXICO).apply {
         clear()
@@ -122,7 +139,7 @@ private fun normalizeSpanishPeriod(value: String): String = value
     .replace(Regex("(?i)p\\.?\\s*m\\.?"), "p. m.")
 
 fun meetingEndIsAfterStart(start: String, end: String): Boolean {
-    val startInstant = parseMeetingDateTime(start)?.time ?: return false
-    val endInstant = parseMeetingDateTime(end)?.time ?: return false
+    val startInstant = parseApiDateTime(start)?.time ?: return false
+    val endInstant = parseApiDateTime(end)?.time ?: return false
     return endInstant > startInstant
 }

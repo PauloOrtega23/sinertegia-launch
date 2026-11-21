@@ -780,7 +780,7 @@ fun RequestsScreen(
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(req.description, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
                             Spacer(modifier = Modifier.height(8.dp))
-                            Text("Última actualización: ${req.updatedAt}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                            Text("Última actualización: ${formatDateTime(req.updatedAt)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
                         }
                     }
                 }
@@ -903,7 +903,7 @@ fun RequestDetailScreen(
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(request.description, style = MaterialTheme.typography.bodyLarge)
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("Última actualización: ${request.updatedAt}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                    Text("Última actualización: ${formatDateTime(request.updatedAt)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
                 }
             }
         }
@@ -996,8 +996,8 @@ fun MeetingsScreen(
                             }
                             Spacer(modifier = Modifier.height(8.dp))
                             Text("Proyecto: ${meeting.projectName}", style = MaterialTheme.typography.bodySmall, color = Muted)
-                            Text("Inicio: ${formatMeetingDateTime(meeting.proposedStart)}", style = MaterialTheme.typography.bodyMedium)
-                            Text("Fin: ${formatMeetingDateTime(meeting.proposedEnd)}", style = MaterialTheme.typography.bodyMedium)
+                            Text("Inicio: ${formatDateTime(meeting.proposedStart)}", style = MaterialTheme.typography.bodyMedium)
+                            Text("Fin: ${formatDateTime(meeting.proposedEnd)}", style = MaterialTheme.typography.bodyMedium)
 
                             if (!meeting.alternativeStart.isNullOrEmpty() && !meeting.alternativeEnd.isNullOrEmpty()) {
                                 Spacer(modifier = Modifier.height(8.dp))
@@ -1007,8 +1007,8 @@ fun MeetingsScreen(
                                 ) {
                                     Column(modifier = Modifier.padding(12.dp)) {
                                         Text("Contrapropuesta Staff:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                                        Text("Inicio: ${formatMeetingDateTime(meeting.alternativeStart)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                                        Text("Fin: ${formatMeetingDateTime(meeting.alternativeEnd)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                        Text("Inicio: ${formatDateTime(meeting.alternativeStart)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                        Text("Fin: ${formatDateTime(meeting.alternativeEnd)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
                                         Spacer(modifier = Modifier.height(8.dp))
                                         Button(
                                             onClick = { onRespondAlternative(meeting.id) },
@@ -1171,7 +1171,7 @@ fun ProposeMeetingScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         OutlinedTextField(
-            value = startSelection.selectedDateMillis?.let(::formatMeetingDate).orEmpty(),
+            value = startSelection.selectedDateMillis?.let(::formatDatePickerDate).orEmpty(),
             onValueChange = {},
             label = { Text("Fecha de inicio") },
             placeholder = { Text("Selecciona una fecha") },
@@ -1189,7 +1189,7 @@ fun ProposeMeetingScreen(
         Spacer(modifier = Modifier.height(12.dp))
         OutlinedTextField(
             value = if (startSelection.hour != null && startSelection.minute != null) {
-                formatMeetingTime(startSelection.hour!!, startSelection.minute!!)
+                formatTime(startSelection.hour!!, startSelection.minute!!)
             } else {
                 ""
             },
@@ -1271,7 +1271,7 @@ fun ProposeMeetingScreen(
             ) {
                 Icon(Icons.Default.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Text(
-                    text = if (end.isBlank()) "Finaliza: selecciona el inicio" else "Finaliza: ${formatMeetingDateTime(end)}",
+                    text = if (end.isBlank()) "Finaliza: selecciona el inicio" else "Finaliza: ${formatDateTime(end)}",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -1333,7 +1333,7 @@ fun NotificationsScreen(
                         Text(notif.message, style = MaterialTheme.typography.bodyMedium)
                         Spacer(modifier = Modifier.height(8.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(notif.createdAt, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                            Text(formatDateTime(notif.createdAt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
                             if (!notif.isRead) {
                                 TextButton(onClick = { onMarkRead(notif.id) }) {
                                     Text("Marcar leído")
