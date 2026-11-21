@@ -52,6 +52,103 @@ class SinertegiaRepositoryTest {
         assertTrue(request.body.readUtf8().contains("\"proyectoId\":\"p1\""))
     }
 
+    @Test fun `request detail supports an empty comment list`() = runBlocking {
+        server.enqueue(json(requestDetailJson("[]")))
+
+        val detail = repository.getRequestDetail("token", "r1").getOrThrow()
+
+        assertTrue(detail.comments.isEmpty())
+        assertEquals("/api/v1/client/requests/r1", server.takeRequest().path)
+    }
+
+    @Test fun `client comment accepts null staff author and reads contact`() = runBlocking {
+        server.enqueue(json(requestDetailJson("""[{
+            "id":"c1","contenido":"Mensaje cliente","createdAt":"2026-11-21T10:00:00Z",
+            "autorUsuario":null,"autorCuenta":{"contacto":{"nombre":"Cliente QA"}}
+        }]""")))
+
+        val comment = repository.getRequestDetail("token", "r1").getOrThrow().comments.single()
+
+        assertEquals("Cliente QA", comment.authorName)
+        assertEquals("Mensaje cliente", comment.content)
+    }
+
+    @Test fun `staff comment accepts null client account and reads internal author`() = runBlocking {
+        server.enqueue(json(requestDetailJson("""[{
+            "id":"c2","contenido":"Respuesta interna","createdAt":"2026-11-21T11:00:00Z",
+            "autorUsuario":{"nombre":"Integrante QA"},"autorCuenta":null
+        }]""")))
+
+        val comment = repository.getRequestDetail("token", "r1").getOrThrow().comments.single()
+
+        assertEquals("Integrante QA", comment.authorName)
+    }
+
+    @Test fun `optional null contact uses a safe client label`() = runBlocking {
+        server.enqueue(json(requestDetailJson("""[{
+            "id":"c3","contenido":"Sin contacto","createdAt":"2026-11-21T12:00:00Z",
+            "autorUsuario":null,"autorCuenta":{"contacto":null}
+        }]""")))
+
+        val comment = repository.getRequestDetail("token", "r1").getOrThrow().comments.single()
+
+        assertEquals("Cliente", comment.authorName)
+    }
+
+    @Test fun `mixed client and staff comments preserve their authors`() = runBlocking {
+        server.enqueue(json(requestDetailJson("""[
+          {"id":"c1","contenido":"Cliente","createdAt":"2026-11-21T10:00:00Z","autorUsuario":null,"autorCuenta":{"contacto":{"nombre":"Empresa QA"}}},
+          {"id":"c2","contenido":"Equipo","createdAt":"2026-11-21T11:00:00Z","autorUsuario":{"nombre":"Admin QA"},"autorCuenta":null}
+        ]""")))
+
+        val comments = repository.getRequestDetail("token", "r1").getOrThrow().comments
+
+        assertEquals(listOf("Empresa QA", "Admin QA"), comments.map { it.authorName })
+    }
+
+    @Test fun `missing optional author fields do not crash request parsing`() = runBlocking {
+        server.enqueue(json(requestDetailJson("""[{
+            "id":"c4","contenido":"Autor ausente","createdAt":"2026-11-21T13:00:00Z"
+        }]""")))
+
+        val comment = repository.getRequestDetail("token", "r1").getOrThrow().comments.single()
+
+        assertEquals("Cliente", comment.authorName)
+    }
+
+    @Test fun `unexpected author type fails safely without Gson class cast`() = runBlocking {
+        server.enqueue(json(requestDetailJson("""[{
+            "id":"c5","contenido":"Contrato inválido","createdAt":"2026-11-21T14:00:00Z",
+            "autorUsuario":"tipo-incorrecto","autorCuenta":null
+        }]""")))
+
+        val error = repository.getRequestDetail("token", "r1").exceptionOrNull()
+
+        assertTrue(error is IllegalStateException)
+        assertTrue(error?.message.orEmpty().contains("formato inesperado"))
+        assertFalse(error?.message.orEmpty().contains("JsonNull"))
+        assertFalse(error?.message.orEmpty().contains("cast", ignoreCase = true))
+    }
+
+    @Test fun `new client comment is visible after reloading request detail`() = runBlocking {
+        server.enqueue(json("""{"id":"c6","contenido":"Comentario nuevo","createdAt":"2026-11-21T15:00:00Z"}"""))
+        server.enqueue(json(requestDetailJson("""[{
+            "id":"c6","contenido":"Comentario nuevo","createdAt":"2026-11-21T15:00:00Z",
+            "autorUsuario":null,"autorCuenta":{"contacto":{"nombre":"Cliente QA"}}
+        }]""")))
+
+        repository.addRequestComment("token", "r1", "Comentario nuevo").getOrThrow()
+        val reloaded = repository.getRequestDetail("token", "r1").getOrThrow()
+        val firstRequest = server.takeRequest()
+        val secondRequest = server.takeRequest()
+
+        assertEquals("POST", firstRequest.method)
+        assertTrue(firstRequest.body.readUtf8().contains("Comentario nuevo"))
+        assertEquals("GET", secondRequest.method)
+        assertEquals("Comentario nuevo", reloaded.comments.single().content)
+        assertEquals("Cliente QA", reloaded.comments.single().authorName)
+    }
+
     @Test fun `meeting proposal sends explicit start end and description`() = runBlocking {
         val start = "2099-11-21T10:00:00-06:00"
         val end = meetingEndFromStart(start, 60, TimeZone.getTimeZone("America/Mexico_City"))
@@ -134,4 +231,14 @@ class SinertegiaRepositoryTest {
         .setResponseCode(200)
         .setHeader("Content-Type", "application/json")
         .setBody(body)
+
+    private fun requestDetailJson(comments: String) = """{
+      "id":"r1",
+      "titulo":"Solicitud QA",
+      "descripcion":"Detalle controlado",
+      "proyectoId":"p1",
+      "estado":"PENDING",
+      "updatedAt":"2026-11-21T09:00:00Z",
+      "comentarios":$comments
+    }"""
 }

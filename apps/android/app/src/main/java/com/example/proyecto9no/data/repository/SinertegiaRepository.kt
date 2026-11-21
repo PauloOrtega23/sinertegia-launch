@@ -56,9 +56,20 @@ class SinertegiaRepository(
 
     private fun JsonObject.string(key: String): String = get(key)?.takeUnless { it.isJsonNull }?.asString ?: ""
     private fun JsonObject.optional(key: String): String? = get(key)?.takeUnless { it.isJsonNull }?.asString
-    private fun JsonObject.child(key: String): JsonObject = getAsJsonObject(key)
+    private fun JsonObject.optionalObject(key: String): JsonObject? {
+        val value = get(key) ?: return null
+        if (value.isJsonNull) return null
+        if (!value.isJsonObject) throw IllegalStateException("La respuesta de API contiene '$key' con un formato inesperado")
+        return value.asJsonObject
+    }
+    private fun JsonObject.child(key: String): JsonObject = optionalObject(key)
         ?: throw IllegalStateException("La respuesta de API no contiene '$key'")
-    private fun JsonObject.array(key: String): JsonArray = getAsJsonArray(key) ?: JsonArray()
+    private fun JsonObject.array(key: String): JsonArray {
+        val value = get(key) ?: return JsonArray()
+        if (value.isJsonNull) return JsonArray()
+        if (!value.isJsonArray) throw IllegalStateException("La respuesta de API contiene '$key' con un formato inesperado")
+        return value.asJsonArray
+    }
     private fun JsonObject.number(key: String): Double? = get(key)?.takeUnless { it.isJsonNull }?.asDouble
     private fun JsonArray.objects(): List<JsonObject> = mapNotNull { if (it.isJsonObject) it.asJsonObject else null }
 
@@ -300,8 +311,8 @@ class SinertegiaRepository(
     }
 
     private fun comment(o: JsonObject): CommentDto {
-        val staff = o.getAsJsonObject("autorUsuario")
-        val contact = o.getAsJsonObject("autorCuenta")?.getAsJsonObject("contacto")
+        val staff = o.optionalObject("autorUsuario")
+        val contact = o.optionalObject("autorCuenta")?.optionalObject("contacto")
         val author = staff?.string("nombre")?.ifBlank { null } ?: contact?.string("nombre")?.ifBlank { null } ?: "Cliente"
         return CommentDto(o.string("id"), o.string("contenido"), author, o.string("createdAt"))
     }
@@ -335,7 +346,7 @@ class SinertegiaRepository(
 
     private fun meeting(o: JsonObject): MeetingDto = MeetingDto(
         o.string("id"), o.string("titulo"), o.optional("descripcion"),
-        o.getAsJsonObject("proyecto")?.string("nombre").orEmpty(),
+        o.optionalObject("proyecto")?.string("nombre").orEmpty(),
         o.string("inicioPropuesto"), o.string("finPropuesto"),
         when (o.string("estado")) {
             "PROPOSED" -> "PENDIENTE"

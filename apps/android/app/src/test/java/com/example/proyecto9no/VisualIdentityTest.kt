@@ -44,6 +44,17 @@ class VisualIdentityTest {
         assertTrue(source.contains("focusedContainerColor = SinertegiaWhite"))
     }
 
+    @Test
+    fun `el error de detalle de solicitud ofrece reintento y regreso`() {
+        val source = projectFile(
+            "src/main/java/com/example/proyecto9no/ui/screens/MainAppScreen.kt"
+        ).readText()
+
+        assertTrue(source.contains("RequestDetailUiState.Error"))
+        assertTrue(source.contains("Text(\"Reintentar\")"))
+        assertTrue(source.contains("Text(\"Volver a solicitudes\")"))
+    }
+
     private fun projectFile(relativePath: String): File = listOf(
         File(relativePath),
         File("app", relativePath),

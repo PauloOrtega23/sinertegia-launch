@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import com.example.proyecto9no.R
 import com.example.proyecto9no.data.model.*
 import com.example.proyecto9no.ui.theme.*
+import com.example.proyecto9no.ui.viewmodel.RequestDetailUiState
 import com.example.proyecto9no.ui.viewmodel.SinertegiaViewModel
 import androidx.compose.ui.res.painterResource
 import androidx.core.content.FileProvider
@@ -68,7 +69,7 @@ fun MainAppScreen(
     val notifications by viewModel.notifications.collectAsState()
     val selectedProject by viewModel.selectedProject.collectAsState()
     val deliverables by viewModel.deliverables.collectAsState()
-    val selectedRequest by viewModel.selectedRequest.collectAsState()
+    val requestDetailState by viewModel.requestDetailState.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val documentToOpen by viewModel.documentToOpen.collectAsState()
     val context = LocalContext.current
@@ -123,6 +124,7 @@ fun MainAppScreen(
                 navigationIcon = {
                     if (selectedProjectId != null || selectedRequestId != null || showCreateRequest || showProposeMeeting || showNotifications || showAccount) {
                         IconButton(onClick = {
+                            if (selectedRequestId != null) viewModel.clearRequestDetail()
                             selectedProjectId = null
                             selectedRequestId = null
                             showCreateRequest = false
@@ -219,12 +221,22 @@ fun MainAppScreen(
                                 }
                             }
                             selectedRequestId != null -> {
-                                if (selectedRequest != null) {
-                                    RequestDetailScreen(selectedRequest!!, viewModel) { reqId, comment ->
-                                        viewModel.addComment(reqId, comment)
+                                when (val detailState = requestDetailState) {
+                                    RequestDetailUiState.Idle,
+                                    RequestDetailUiState.Loading -> LoadingIndicator()
+                                    is RequestDetailUiState.Loaded -> {
+                                        RequestDetailScreen(detailState.request, viewModel) { reqId, comment ->
+                                            viewModel.addComment(reqId, comment)
+                                        }
                                     }
-                                } else {
-                                    LoadingIndicator()
+                                    is RequestDetailUiState.Error -> RequestDetailErrorScreen(
+                                        message = detailState.message,
+                                        onRetry = { selectedRequestId?.let(viewModel::loadRequestDetail) },
+                                        onBack = {
+                                            viewModel.clearRequestDetail()
+                                            selectedRequestId = null
+                                        }
+                                    )
                                 }
                             }
                             showCreateRequest -> CreateRequestScreen(projects, viewModel, isLoading) {
@@ -284,6 +296,53 @@ fun MainAppScreen(
 fun LoadingIndicator() {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         CircularProgressIndicator()
+    }
+}
+
+@Composable
+fun RequestDetailErrorScreen(
+    message: String,
+    onRetry: () -> Unit,
+    onBack: () -> Unit
+) {
+    Box(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(
+                    Icons.Default.ErrorOutline,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(42.dp)
+                )
+                Text(
+                    "No se pudo abrir la solicitud",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.Refresh, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Reintentar")
+                }
+                TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+                    Text("Volver a solicitudes")
+                }
+            }
+        }
     }
 }
 

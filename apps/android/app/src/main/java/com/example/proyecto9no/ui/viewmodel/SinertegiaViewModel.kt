@@ -22,6 +22,45 @@ import java.util.UUID
 
 data class OpenDocument(val file: File, val mimeType: String)
 
+sealed interface RequestDetailUiState {
+    data object Idle : RequestDetailUiState
+    data object Loading : RequestDetailUiState
+    data class Loaded(val request: ClientRequestDto) : RequestDetailUiState
+    data class Error(val message: String) : RequestDetailUiState
+}
+
+internal class RequestDetailStateHolder {
+    private val mutableState = MutableStateFlow<RequestDetailUiState>(RequestDetailUiState.Idle)
+    val state: StateFlow<RequestDetailUiState> = mutableState.asStateFlow()
+    private var activeLoad = 0L
+
+    fun startLoading(): Long {
+        activeLoad += 1
+        mutableState.value = RequestDetailUiState.Loading
+        return activeLoad
+    }
+
+    fun loaded(load: Long, request: ClientRequestDto) {
+        if (load == activeLoad) mutableState.value = RequestDetailUiState.Loaded(request)
+    }
+
+    fun failed(load: Long, message: String) {
+        if (load == activeLoad) mutableState.value = RequestDetailUiState.Error(message)
+    }
+
+    fun clear() {
+        activeLoad += 1
+        mutableState.value = RequestDetailUiState.Idle
+    }
+}
+
+internal fun requestDetailFailureMessage(error: Throwable?): String =
+    if (error is ApiHttpException) {
+        error.message ?: "No fue posible cargar la solicitud."
+    } else {
+        "No fue posible cargar la solicitud. Intenta nuevamente."
+    }
+
 class SinertegiaViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application
     private val sessionManager = SessionManager(application)
@@ -57,8 +96,8 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
     private val _requests = MutableStateFlow<List<ClientRequestDto>>(emptyList())
     val requests: StateFlow<List<ClientRequestDto>> = _requests.asStateFlow()
 
-    private val _selectedRequest = MutableStateFlow<ClientRequestDto?>(null)
-    val selectedRequest: StateFlow<ClientRequestDto?> = _selectedRequest.asStateFlow()
+    private val requestDetailStateHolder = RequestDetailStateHolder()
+    val requestDetailState: StateFlow<RequestDetailUiState> = requestDetailStateHolder.state
 
     // Meetings
     private val _meetings = MutableStateFlow<List<MeetingDto>>(emptyList())
@@ -112,7 +151,7 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
         _selectedProject.value = null
         _deliverables.value = emptyList()
         _requests.value = emptyList()
-        _selectedRequest.value = null
+        requestDetailStateHolder.clear()
         _meetings.value = emptyList()
         _notifications.value = emptyList()
         _documentToOpen.value = null
@@ -310,12 +349,29 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun loadRequestDetail(requestId: String) {
-        val token = sessionManager.authToken ?: return
+        val load = requestDetailStateHolder.startLoading()
+        val token = sessionManager.authToken
+        if (token == null) {
+            requestDetailStateHolder.failed(load, "Tu sesión no está disponible. Inicia sesión nuevamente.")
+            return
+        }
         viewModelScope.launch {
             repository.getRequestDetail(token, requestId)
-                .onSuccess { req -> _selectedRequest.value = req }
-                .onFailure { handleFailure(it, "Error al obtener la solicitud") }
+                .onSuccess { requestDetailStateHolder.loaded(load, it) }
+                .onFailure {
+                    val message = requestDetailFailureMessage(it)
+                    requestDetailStateHolder.failed(load, message)
+                    if (it is ApiHttpException) {
+                        handleFailure(it, message)
+                    } else {
+                        postMessage(message, UiMessageKind.ERROR)
+                    }
+                }
         }
+    }
+
+    fun clearRequestDetail() {
+        requestDetailStateHolder.clear()
     }
 
     fun addComment(requestId: String, content: String) {
