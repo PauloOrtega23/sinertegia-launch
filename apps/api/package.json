@@ -17,7 +17,7 @@
     "test:projects": "tsx --test src/projects/projects.controller.spec.ts",
     "test:tasks": "tsx --test src/tasks/tasks.controller.spec.ts",
     "test:deliverables": "tsx --test src/deliverables/deliverables.controller.spec.ts",
-    "test:unit": "tsx --test src/clients/clients.controller.spec.ts src/clients/client-management.controller.spec.ts src/clients/client-file-storage.service.spec.ts src/projects/projects.controller.spec.ts src/tasks/tasks.controller.spec.ts src/dashboard/dashboard.controller.spec.ts src/deliverables/deliverables.controller.spec.ts",
+    "test:unit": "tsx --test src/health.controller.spec.ts src/clients/clients.controller.spec.ts src/clients/client-management.controller.spec.ts src/clients/client-file-storage.service.spec.ts src/projects/projects.controller.spec.ts src/tasks/tasks.controller.spec.ts src/dashboard/dashboard.controller.spec.ts src/deliverables/deliverables.controller.spec.ts",
     "test:agenda": "node --experimental-strip-types --test src/agenda/agenda-range.test.mjs",
     "test:flows": "node --experimental-strip-types --test src/meetings/meeting-workflow.test.mjs src/deliverables/deliverable-feedback.test.mjs"
   },

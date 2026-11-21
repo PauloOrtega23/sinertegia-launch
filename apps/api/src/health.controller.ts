@@ -18,6 +18,7 @@ export class HealthController {
         this.prisma.reunion.count(),
         this.prisma.respuestaEntregable.count(),
         this.prisma.recuperacionPasswordCliente.count(),
+        this.prisma.sesionCliente.count(),
       ]);
       return { status: "ok", service: "sinertegia-api", version: "0.1.0", database: "ready" };
     } catch (error) {
