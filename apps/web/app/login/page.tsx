@@ -7,9 +7,9 @@ import { UiIcon } from "../components/ui-icon";
 export default async function Login({
   searchParams,
 }: {
-    searchParams: Promise<{ error?: string; expired?: string;reset?:string }>;
+    searchParams: Promise<{ error?: string; expired?: string; reset?: string; resume?: string; returnTo?: string }>;
 }) {
-  const { error, expired, reset } = await searchParams;
+  const { error, expired, reset, returnTo } = await searchParams;
   const canResume = (await cookies()).has(REFRESH_COOKIE_NAME);
   return (
     <main className="premiumLogin">
@@ -47,7 +47,7 @@ export default async function Login({
           <p className="muted">
             Inicia sesión con tu cuenta interna para continuar.
           </p>
-          {canResume && !error && !expired && <ResumeSession />}
+          {canResume && !error && <ResumeSession returnTo={returnTo} />}
           {error && (
             <p className="alert" role="alert">
               No fue posible iniciar sesión. Verifica tus datos.

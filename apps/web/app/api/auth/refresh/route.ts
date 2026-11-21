@@ -30,7 +30,14 @@ export async function POST() {
   }
 
   if (!upstream.ok) {
-    return NextResponse.json({ ok: false }, { status: upstream.status === 401 ? 401 : 502 });
+    const status = upstream.status === 400 || upstream.status === 401 ? 401 : 502;
+    const response = NextResponse.json({ ok: false }, { status });
+    if (status === 401) {
+      response.cookies.delete(ACCESS_COOKIE_NAME);
+      response.cookies.delete(REFRESH_COOKIE_NAME);
+    }
+    response.headers.set("Cache-Control", "no-store");
+    return response;
   }
 
   const data: unknown = await upstream.json();
