@@ -25,4 +25,31 @@ export class ClientProjectsController {
     if(!row)throw new NotFoundException("Proyecto no encontrado para tu empresa");
     return {...row, avancePorcentaje:null, motivoAvancePendiente:"P-01"};
   }
+
+ @Get(":id/deliverables")
+  async deliverables(@Param("id", new ParseUUIDPipe()) id: string, @Req() req: Request & { clientSession: ClientSession }) {
+    // 1. Validar que el proyecto pertenezca a la empresa del cliente (AC-11)
+    const project = await this.prisma.proyecto.findFirst({
+      where: { id, clienteId: req.clientSession.clienteId },
+      select: { id: true },
+    });
+    if (!project) throw new NotFoundException("Proyecto no encontrado para tu empresa");
+
+    // 2. Retornar entregables y sus versiones (AC-15), filtrando borradores internos
+    const data = await this.prisma.entregable.findMany({
+      where: { 
+        proyectoId: id,
+        versiones: { some: { visibleCliente: true } }
+      },
+      include: {
+        versiones: {
+          where: { visibleCliente: true },
+          orderBy: { numeroVersion: "desc" },
+        },
+      },
+    });
+
+    return { data };
+  }
+
 }
