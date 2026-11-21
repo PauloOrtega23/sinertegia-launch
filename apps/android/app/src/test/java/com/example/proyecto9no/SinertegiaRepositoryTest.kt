@@ -2,6 +2,7 @@ package com.example.proyecto9no
 
 import com.example.proyecto9no.data.api.SinertegiaApi
 import com.example.proyecto9no.data.model.localDateTimeToIso
+import com.example.proyecto9no.data.model.meetingEndFromStart
 import com.example.proyecto9no.data.model.meetingEndIsAfterStart
 import com.example.proyecto9no.data.repository.ApiHttpException
 import com.example.proyecto9no.data.repository.SinertegiaRepository
@@ -12,6 +13,7 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
+import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
@@ -51,18 +53,41 @@ class SinertegiaRepositoryTest {
     }
 
     @Test fun `meeting proposal sends explicit start end and description`() = runBlocking {
-        server.enqueue(json("""{"id":"m1","titulo":"Revisión","descripcion":"Cierre","inicioPropuesto":"2026-11-21T10:00:00-06:00","finPropuesto":"2026-11-21T11:00:00-06:00","estado":"PROPOSED","proyecto":{"nombre":"Portal"}}"""))
+        val start = "2099-11-21T10:00:00-06:00"
+        val end = meetingEndFromStart(start, 60, TimeZone.getTimeZone("America/Mexico_City"))
+        server.enqueue(json("""{"id":"m1","titulo":"Revisión","descripcion":"Cierre","inicioPropuesto":"$start","finPropuesto":"$end","estado":"PROPOSED","proyecto":{"nombre":"Portal"}}"""))
 
         val meeting = repository.proposeMeeting(
-            "token", "Revisión", "Cierre",
-            "2026-11-21T10:00:00-06:00", "2026-11-21T11:00:00-06:00", "p1"
+            "token", "Revisión", "Cierre", start, end, "p1"
         ).getOrThrow()
         val body = server.takeRequest().body.readUtf8()
 
         assertEquals("m1", meeting.id)
-        assertTrue(body.contains("\"inicio\":\"2026-11-21T10:00:00-06:00\""))
-        assertTrue(body.contains("\"fin\":\"2026-11-21T11:00:00-06:00\""))
+        assertTrue(body.contains("\"inicio\":\"$start\""))
+        assertTrue(body.contains("\"fin\":\"$end\""))
         assertTrue(body.contains("\"proyectoId\":\"p1\""))
+    }
+
+    @Test fun `meeting proposal rejects past and reversed schedules before HTTP`() = runBlocking {
+        val parser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US)
+        val now = requireNotNull(parser.parse("2026-11-24T10:00:00-06:00")).time
+        val validatingRepository = SinertegiaRepository(
+            SinertegiaApi.create(server.url("/api/v1/").toString()),
+            now = { now }
+        )
+
+        val past = validatingRepository.proposeMeeting(
+            "token", "Pasada", null,
+            "2026-11-24T09:00:00-06:00", "2026-11-24T10:00:00-06:00", "p1"
+        )
+        val reversed = validatingRepository.proposeMeeting(
+            "token", "Invertida", null,
+            "2026-11-24T11:00:00-06:00", "2026-11-24T10:30:00-06:00", "p1"
+        )
+
+        assertTrue(past.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(reversed.exceptionOrNull() is IllegalArgumentException)
+        assertEquals(0, server.requestCount)
     }
 
     @Test fun `expired client token remains a 401 error`() = runBlocking {

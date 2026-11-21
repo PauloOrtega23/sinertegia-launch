@@ -361,6 +361,8 @@ class SinertegiaRepository(
         runCatching {
             require(!projectId.isNullOrBlank()) { "Selecciona un proyecto para proponer la reunión" }
             require(start.isNotBlank() && end.isNotBlank()) { "Selecciona el inicio y el fin de la reunión" }
+            require(meetingStartIsNotPast(start, now())) { "Selecciona una fecha y hora futuras" }
+            require(meetingEndIsAfterStart(start, end)) { "La hora final debe ser posterior a la inicial" }
             val body = mutableMapOf(
                 "proyectoId" to projectId,
                 "titulo" to title.trim(),

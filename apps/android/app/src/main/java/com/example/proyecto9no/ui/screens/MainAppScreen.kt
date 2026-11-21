@@ -1113,6 +1113,7 @@ fun DateTimePickerDialog(
     var selectedHour by remember { mutableStateOf("10") }
     var selectedMinute by remember { mutableStateOf("00") }
     var selectedAmPm by remember { mutableStateOf("AM") }
+    var timeError by remember { mutableStateOf<String?>(null) }
 
     val hoursList = remember { (1..12).map { String.format(java.util.Locale.getDefault(), "%02d", it) } }
     val minutesList = remember { (0..59).map { String.format(java.util.Locale.getDefault(), "%02d", it) } }
@@ -1162,32 +1163,41 @@ fun DateTimePickerDialog(
                 }
             },
             text = {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    WheelNumberPicker(
-                        items = hoursList,
-                        selectedItem = selectedHour,
-                        onItemSelected = { selectedHour = it },
-                        label = "Hora"
-                    )
-                    Text(":", fontSize = 36.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    WheelNumberPicker(
-                        items = minutesList,
-                        selectedItem = selectedMinute,
-                        onItemSelected = { selectedMinute = it },
-                        label = "Minuto"
-                    )
-                    WheelNumberPicker(
-                        items = amPmList,
-                        selectedItem = selectedAmPm,
-                        onItemSelected = { selectedAmPm = it },
-                        label = "AM/PM"
-                    )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 16.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        WheelNumberPicker(
+                            items = hoursList,
+                            selectedItem = selectedHour,
+                            onItemSelected = { selectedHour = it; timeError = null },
+                            label = "Hora"
+                        )
+                        Text(":", fontSize = 36.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        WheelNumberPicker(
+                            items = minutesList,
+                            selectedItem = selectedMinute,
+                            onItemSelected = { selectedMinute = it; timeError = null },
+                            label = "Minuto"
+                        )
+                        WheelNumberPicker(
+                            items = amPmList,
+                            selectedItem = selectedAmPm,
+                            onItemSelected = { selectedAmPm = it; timeError = null },
+                            label = "AM/PM"
+                        )
+                    }
+                    timeError?.let {
+                        Text(
+                            text = it,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                 }
             },
             confirmButton = {
@@ -1198,7 +1208,11 @@ fun DateTimePickerDialog(
                         if (selectedAmPm.uppercase() == "AM" && hour24 == 12) hour24 = 0
 
                         val millis = datePickerState.selectedDateMillis ?: return@Button
-                        onConfirm(localDateTimeToIso(millis, hour24, selectedMinute.toInt()))
+                        runCatching {
+                            localDateTimeToIso(millis, hour24, selectedMinute.toInt())
+                        }.onSuccess(onConfirm).onFailure {
+                            timeError = "El horario seleccionado no es válido en tu zona horaria."
+                        }
                     },
                     modifier = Modifier.height(44.dp)
                 ) {
@@ -1214,6 +1228,7 @@ fun DateTimePickerDialog(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProposeMeetingScreen(
     projects: List<ProjectDto>,
@@ -1224,19 +1239,34 @@ fun ProposeMeetingScreen(
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var start by remember { mutableStateOf("") }
-    var end by remember { mutableStateOf("") }
+    var durationMinutes by remember { mutableIntStateOf(60) }
+    var durationMenuExpanded by remember { mutableStateOf(false) }
     var selectedProjectId by remember { mutableStateOf<String?>(null) }
-    var activePicker by remember { mutableStateOf<String?>(null) }
-    val validInterval = start.isNotBlank() && end.isNotBlank() && meetingEndIsAfterStart(start, end)
+    var showStartPicker by remember { mutableStateOf(false) }
+    val durationOptions = remember {
+        listOf(
+            30 to "30 minutos",
+            60 to "1 hora",
+            90 to "1 hora y 30 minutos",
+            120 to "2 horas"
+        )
+    }
+    val end = remember(start, durationMinutes) {
+        start.takeIf { it.isNotBlank() }?.let {
+            runCatching { meetingEndFromStart(it, durationMinutes) }.getOrDefault("")
+        }.orEmpty()
+    }
+    val startIsNotPast = start.isNotBlank() && meetingStartIsNotPast(start)
+    val validInterval = startIsNotPast && end.isNotBlank() && meetingEndIsAfterStart(start, end)
 
-    if (activePicker != null) {
+    if (showStartPicker) {
         DateTimePickerDialog(
-            onDismiss = { activePicker = null },
+            onDismiss = { showStartPicker = false },
             onConfirm = { selectedDateTime ->
-                if (activePicker == "start") start = selectedDateTime else end = selectedDateTime
-                activePicker = null
+                start = selectedDateTime
+                showStartPicker = false
             },
-            title = if (activePicker == "start") "Seleccione el inicio" else "Seleccione el fin"
+            title = "Seleccione el inicio"
         )
     }
 
@@ -1267,40 +1297,84 @@ fun ProposeMeetingScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         OutlinedTextField(
-            value = start,
+            value = start.takeIf { it.isNotBlank() }?.let(::formatMeetingDateTime).orEmpty(),
             onValueChange = {},
             label = { Text("Inicio") },
             placeholder = { Text("Seleccione fecha y hora inicial") },
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { activePicker = "start" },
+                .clickable { showStartPicker = true },
             enabled = true,
             readOnly = true,
             trailingIcon = {
-                IconButton(onClick = { activePicker = "start" }) {
+                IconButton(onClick = { showStartPicker = true }) {
                     Icon(Icons.Default.Event, contentDescription = "Seleccionar fecha y hora inicial")
                 }
             },
             singleLine = true
         )
-        Spacer(modifier = Modifier.height(12.dp))
-        OutlinedTextField(
-            value = end,
-            onValueChange = {},
-            label = { Text("Fin") },
-            placeholder = { Text("Seleccione fecha y hora final") },
-            modifier = Modifier.fillMaxWidth().clickable { activePicker = "end" },
-            enabled = true,
-            readOnly = true,
-            trailingIcon = {
-                IconButton(onClick = { activePicker = "end" }) {
-                    Icon(Icons.Default.Event, contentDescription = "Seleccionar fecha y hora final")
+        if (start.isNotBlank() && !startIsNotPast) {
+            Text(
+                "Selecciona una fecha y hora futuras.",
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+
+        ExposedDropdownMenuBox(
+            expanded = durationMenuExpanded,
+            onExpandedChange = { durationMenuExpanded = it }
+        ) {
+            OutlinedTextField(
+                value = durationOptions.first { it.first == durationMinutes }.second,
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Duración") },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(durationMenuExpanded) },
+                modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                singleLine = true
+            )
+            ExposedDropdownMenu(
+                expanded = durationMenuExpanded,
+                onDismissRequest = { durationMenuExpanded = false }
+            ) {
+                durationOptions.forEach { (minutes, label) ->
+                    DropdownMenuItem(
+                        text = { Text(label) },
+                        onClick = {
+                            durationMinutes = minutes
+                            durationMenuExpanded = false
+                        },
+                        leadingIcon = {
+                            if (durationMinutes == minutes) {
+                                Icon(Icons.Default.Check, contentDescription = null)
+                            }
+                        }
+                    )
                 }
-            },
-            singleLine = true
-        )
-        if (start.isNotBlank() && end.isNotBlank() && !validInterval) {
-            Text("La hora final debe ser posterior a la inicial.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(Icons.Default.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Text(
+                    text = if (end.isBlank()) "Finaliza: selecciona el inicio" else "Finaliza: ${formatMeetingDateTime(end)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
         Spacer(modifier = Modifier.height(24.dp))
 
