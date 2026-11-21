@@ -13,7 +13,7 @@
     "test:clients": "tsx --test src/clients/clients.controller.spec.ts src/clients/client-management.controller.spec.ts src/clients/client-file-storage.service.spec.ts",
     "test:clients:http": "tsx --test src/clients/clients.http.spec.ts",
     "test:auth:http": "tsx --test src/auth/auth.http.spec.ts",
-    "test:http": "tsx --test src/auth/auth.http.spec.ts src/clients/clients.http.spec.ts src/projects/workflow.http.spec.ts src/requests/requests.http.spec.ts src/meetings/client-flows.http.spec.ts",
+    "test:http": "tsx --test src/auth/auth.http.spec.ts src/mobile/client-mobile-auth.http.spec.ts src/clients/clients.http.spec.ts src/projects/workflow.http.spec.ts src/requests/requests.http.spec.ts src/meetings/client-flows.http.spec.ts",
     "test:projects": "tsx --test src/projects/projects.controller.spec.ts",
     "test:tasks": "tsx --test src/tasks/tasks.controller.spec.ts",
     "test:deliverables": "tsx --test src/deliverables/deliverables.controller.spec.ts",

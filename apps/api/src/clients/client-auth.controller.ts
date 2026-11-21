@@ -3,9 +3,9 @@ import { IsEmail, IsString, IsUUID, MaxLength, MinLength } from "class-validator
 import { createHash } from "node:crypto";
 import * as argon2 from "argon2";
 import { ApiTags } from "@nestjs/swagger";
-import { JwtService } from "@nestjs/jwt";
 import { AuditService } from "../audit.service";
 import { PrismaService } from "../prisma.service";
+import { ClientMobileSessionService } from "../mobile/client-mobile-session.service";
 
 class ActivateClientDto {
   @IsString() @MinLength(20) token!: string;
@@ -22,7 +22,7 @@ const invalidInvitation = () => new UnauthorizedException("Invitación inválida
 
 @ApiTags("client-auth") @Controller("client-auth")
 export class ClientAuthController {
-  constructor(private readonly prisma: PrismaService, private readonly jwt: JwtService, private readonly audit: AuditService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly sessions: ClientMobileSessionService) {}
 
   @Post("activate")
   async activate(@Body() body: ActivateClientDto) {
@@ -35,13 +35,13 @@ export class ClientAuthController {
       await this.audit.record(undefined, "ACTIVATE_CLIENT_ACCOUNT", "Cliente", invitation.clienteId, { contactoId: invitation.contactoId, invitacionId: invitation.id }, tx);
       return item;
     });
-    return { accessToken: await this.jwt.signAsync({ sub: account.id, kind: "CLIENT", clienteId: account.clienteId, version: account.sessionVersion }), tokenType: "Bearer", expiresIn: 900 };
+    return this.sessions.issue(account.id);
   }
 
   @Post("login")
   async login(@Body() body: ClientLoginDto) {
     const contact = await this.prisma.contactoCliente.findFirst({ where: { clienteId: body.clienteId, correo: body.correo.trim().toLowerCase(), activo: true }, include: { cuenta: true, cliente: true } });
     if (!contact?.cliente.activo || !contact.cuenta?.activo || !(await argon2.verify(contact.cuenta.passwordHash, body.password))) throw new UnauthorizedException("Credenciales inválidas");
-    return { accessToken: await this.jwt.signAsync({ sub: contact.cuenta.id, kind: "CLIENT", clienteId: contact.clienteId, version: contact.cuenta.sessionVersion }), tokenType: "Bearer", expiresIn: 900 };
+    return this.sessions.issue(contact.cuenta.id);
   }
 }

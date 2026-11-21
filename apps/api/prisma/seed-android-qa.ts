@@ -46,6 +46,7 @@ async function main() {
       await tx.proyecto.deleteMany({ where: { id: { in: projectIds } } });
       if (client) {
         await tx.recuperacionPasswordCliente.deleteMany({ where: { cuenta: { clienteId: client.id } } });
+        await tx.sesionCliente.deleteMany({ where: { cuenta: { clienteId: client.id } } });
         await tx.cuentaCliente.deleteMany({ where: { clienteId: client.id } });
         await tx.invitacionCliente.deleteMany({ where: { clienteId: client.id } });
         await tx.contactoCliente.deleteMany({ where: { clienteId: client.id } });

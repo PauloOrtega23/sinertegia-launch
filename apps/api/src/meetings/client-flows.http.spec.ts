@@ -119,6 +119,7 @@ test("HTTP Reuniones, Entregables y proyectos cliente: ACL A/B, publicación y a
     await prisma.proyectoMiembro.deleteMany({where:{proyectoId:{in:projectIds}}});
     await prisma.proyecto.deleteMany({where:{id:{in:projectIds}}});
     await prisma.recuperacionPasswordCliente.deleteMany({where:{cuentaId:{in:accountIds}}});
+    await prisma.sesionCliente.deleteMany({where:{cuentaId:{in:accountIds}}});
     await prisma.cuentaCliente.deleteMany({where:{id:{in:accountIds}}});
     await prisma.contactoCliente.deleteMany({where:{clienteId:{in:companyIds}}});
     await prisma.cliente.deleteMany({where:{id:{in:companyIds}}});

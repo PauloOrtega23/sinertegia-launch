@@ -8,6 +8,7 @@ import com.example.proyecto9no.data.model.*
 import com.example.proyecto9no.data.repository.SessionManager
 import com.example.proyecto9no.data.repository.SinertegiaRepository
 import com.example.proyecto9no.data.repository.ApiHttpException
+import com.example.proyecto9no.data.repository.StoredClientSession
 import com.example.proyecto9no.ui.feedback.UiMessage
 import com.example.proyecto9no.ui.feedback.UiMessageKind
 import com.example.proyecto9no.ui.feedback.UiMessageQueue
@@ -25,9 +26,9 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
     private val app = application
     private val sessionManager = SessionManager(application)
     private val api = SinertegiaApi.create()
-    private val repository = SinertegiaRepository(api)
+    private val repository = SinertegiaRepository(api, sessionManager)
 
-    val isLoggedIn: Boolean get() = sessionManager.authToken != null
+    val isLoggedIn: Boolean get() = sessionManager.hasRecoverableSession()
 
     private val _sessionActive = MutableStateFlow(isLoggedIn)
     val sessionActive: StateFlow<Boolean> = _sessionActive.asStateFlow()
@@ -97,12 +98,47 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
     private fun handleFailure(error: Throwable?, fallback: String) {
         if (error is ApiHttpException && error.statusCode == 401) {
             sessionManager.clearSession()
+            clearUserData()
             startNewMessageSession()
             _sessionActive.value = false
             postMessage(error.message ?: "La sesión expiró. Inicia sesión nuevamente.", UiMessageKind.ERROR)
             return
         }
         postMessage(error?.message ?: fallback, UiMessageKind.ERROR)
+    }
+
+    private fun clearUserData() {
+        _projects.value = emptyList()
+        _selectedProject.value = null
+        _deliverables.value = emptyList()
+        _requests.value = emptyList()
+        _selectedRequest.value = null
+        _meetings.value = emptyList()
+        _notifications.value = emptyList()
+        _documentToOpen.value = null
+    }
+
+    private suspend fun establishSession(response: AuthResponse): Boolean {
+        clearUserData()
+        val stored = sessionManager.saveSession(
+            StoredClientSession(
+                credentials = response.session,
+                userEmail = response.user.email,
+                userName = response.user.name
+            )
+        )
+        if (!stored) {
+            repository.logout(response.refreshToken)
+            sessionManager.clearSession()
+            postMessage(
+                "No fue posible proteger la sesión en este dispositivo.",
+                UiMessageKind.ERROR
+            )
+            return false
+        }
+        startNewMessageSession()
+        _sessionActive.value = true
+        return true
     }
 
     fun activateAccount(code: String, email: String, pass: String, onComplete: (Boolean) -> Unit) {
@@ -113,11 +149,10 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
             _isLoading.value = false
             if (result.isSuccess) {
                 val res = result.getOrNull()!!
-                sessionManager.authToken = res.token
-                sessionManager.userEmail = res.user.email
-                sessionManager.userName = res.user.name
-                startNewMessageSession()
-                _sessionActive.value = true
+                if (!establishSession(res)) {
+                    onComplete(false)
+                    return@launch
+                }
                 postMessage("¡Cuenta activada con éxito!", UiMessageKind.SUCCESS)
                 loadDashboardData()
                 onComplete(true)
@@ -136,11 +171,10 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
             _isLoading.value = false
             if (result.isSuccess) {
                 val res = result.getOrNull()!!
-                sessionManager.authToken = res.token
-                sessionManager.userEmail = res.user.email
-                sessionManager.userName = res.user.name
-                startNewMessageSession()
-                _sessionActive.value = true
+                if (!establishSession(res)) {
+                    onComplete(false)
+                    return@launch
+                }
                 postMessage("Sesión iniciada correctamente", UiMessageKind.SUCCESS)
                 loadDashboardData()
                 onComplete(true)
@@ -152,13 +186,12 @@ class SinertegiaViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun logout() {
+        val refreshToken = sessionManager.refreshToken
         sessionManager.clearSession()
+        clearUserData()
         startNewMessageSession()
         _sessionActive.value = false
-        _projects.value = emptyList()
-        _requests.value = emptyList()
-        _meetings.value = emptyList()
-        _notifications.value = emptyList()
+        viewModelScope.launch { repository.logout(refreshToken) }
     }
 
     fun recoverPassword(email: String) {

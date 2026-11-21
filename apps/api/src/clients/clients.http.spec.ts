@@ -227,6 +227,7 @@ test("HTTP Clientes: contactos, archivos, invitaciones y aislamiento empresarial
   } finally {
     await prisma.auditoriaEvento.deleteMany({ where: { OR: [{ actorId: { in: userIds } }, { entidadId: { in: clientIds } }] } });
     await prisma.recuperacionPasswordCliente.deleteMany({ where: { cuenta: { clienteId: { in: clientIds } } } });
+    await prisma.sesionCliente.deleteMany({ where: { cuenta: { clienteId: { in: clientIds } } } });
     await prisma.cuentaCliente.deleteMany({ where: { clienteId: { in: clientIds } } });
     await prisma.invitacionCliente.deleteMany({ where: { clienteId: { in: clientIds } } });
     await prisma.archivoCliente.deleteMany({ where: { clienteId: { in: clientIds } } });

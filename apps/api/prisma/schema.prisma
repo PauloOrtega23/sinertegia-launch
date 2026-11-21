@@ -456,6 +456,7 @@ model CuentaCliente {
   activo        Boolean   @default(true)
   sessionVersion Int @default(0) @map("session_version")
   recuperacionesPassword RecuperacionPasswordCliente[]
+  sesiones       SesionCliente[]
   activatedAt   DateTime  @default(now()) @map("activated_at") @db.Timestamptz(6)
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   cliente       Cliente   @relation(fields: [clienteId], references: [id], onDelete: Restrict)
@@ -467,6 +468,25 @@ model CuentaCliente {
   respuestasEntregable RespuestaEntregable[]
   @@index([clienteId, activo])
   @@map("cuenta_cliente")
+}
+
+// Sesiones renovables exclusivas para cuentas CLIENT de Android.
+// La fecha absoluta se conserva durante toda la familia de rotaciones.
+model SesionCliente {
+  id               String    @id @db.Uuid
+  cuentaId         String    @map("cuenta_id") @db.Uuid
+  familyId         String    @map("family_id") @db.Uuid
+  sessionVersion   Int       @map("session_version")
+  refreshTokenHash String    @map("refresh_token_hash") @db.Text
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(6)
+  rotatedAt        DateTime? @map("rotated_at") @db.Timestamptz(6)
+  lastUsedAt       DateTime? @map("last_used_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  cuenta           CuentaCliente @relation(fields: [cuentaId], references: [id], onDelete: Restrict)
+  @@index([cuentaId, revokedAt])
+  @@index([familyId, revokedAt])
+  @@map("sesion_cliente")
 }
 
 // Recuperaciones de contraseña para cuentas cliente, independientes de usuarios internos.

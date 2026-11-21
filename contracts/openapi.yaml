@@ -543,21 +543,29 @@ paths:
       security: []
       summary: Activa una cuenta Android mediante invitación y código
       responses:
-        '201': { description: Cuenta activada y token cliente emitido }
+        '201':
+          description: Cuenta activada y sesión cliente renovable emitida
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientMobileSession' }
         '401': { description: "Invitación inválida, usada, revocada o vencida" }
   /client-auth/login:
     post:
       security: []
       summary: Inicio de sesión de contacto cliente para Android
       responses:
-        '201': { description: Token de cuenta cliente limitado a su empresa }
+        '201':
+          description: Sesión de cuenta cliente limitada a su empresa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientMobileSession' }
         '401': { description: Credenciales inválidas }
   /client-auth/mobile/login:
     post:
       tags: [client-auth]
       security: []
       summary: Inicio de sesión Android de contacto cliente
-      description: Identifica una única cuenta cliente activa por correo. No acepta credenciales ADMIN o INTEGRANTE y emite un JWT CLIENT de 15 minutos sin refresh.
+      description: Identifica una única cuenta cliente activa por correo. No acepta credenciales ADMIN o INTEGRANTE y emite un JWT CLIENT de 15 minutos junto con una credencial rotatoria con vencimiento absoluto de 30 días.
       requestBody:
         required: true
         content:
@@ -576,6 +584,38 @@ paths:
               schema: { $ref: '#/components/schemas/ClientMobileSession' }
         '400': { description: Formato de credenciales inválido }
         '401': { description: Credenciales inválidas o cuenta no disponible }
+  /client-auth/mobile/refresh:
+    post:
+      tags: [client-auth]
+      security: []
+      summary: Rota una sesión Android de cliente
+      description: El refresh token anterior se invalida. La rotación conserva el vencimiento absoluto original y rechaza cuentas, contactos o empresas desactivadas.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClientMobileRefreshInput' }
+      responses:
+        '201':
+          description: Credenciales rotadas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientMobileSession' }
+        '400': { description: Formato de credencial inválido }
+        '401': { description: "Sesión vencida, revocada, reutilizada o cuenta desactivada" }
+  /client-auth/mobile/logout:
+    post:
+      tags: [client-auth]
+      security: []
+      summary: Cierra y revoca la sesión Android
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClientMobileRefreshInput' }
+      responses:
+        '201': { description: Sesión revocada de forma idempotente }
+        '400': { description: Formato de credencial inválido }
   /client/me:
     get:
       security: [{ bearerAuth: [] }]
@@ -1258,11 +1298,19 @@ components:
   schemas:
     ClientMobileSession:
       type: object
-      required: [accessToken, tokenType, expiresIn]
+      required: [accessToken, refreshToken, tokenType, expiresIn, refreshExpiresIn]
       properties:
         accessToken: { type: string, description: JWT con kind CLIENT; no debe registrarse ni incluirse en URLs }
+        refreshToken: { type: string, writeOnly: true, description: Credencial opaca rotatoria; Android debe almacenarla cifrada }
         tokenType: { type: string, enum: [Bearer] }
         expiresIn: { type: integer, enum: [900] }
+        refreshExpiresIn: { type: integer, minimum: 1, maximum: 2592000, description: Segundos restantes hasta el vencimiento absoluto de la familia }
+    ClientMobileRefreshInput:
+      type: object
+      required: [refreshToken]
+      additionalProperties: false
+      properties:
+        refreshToken: { type: string, minLength: 30, writeOnly: true }
     ClientMeetingInput:
       type: object
       required: [proyectoId, titulo, inicio, fin]

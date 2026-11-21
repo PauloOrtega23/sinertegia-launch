@@ -12,8 +12,18 @@ data class LoginRequest(
 )
 
 data class AuthResponse(
-    val token: String,
+    val session: ClientSessionCredentials,
     val user: UserDto
+) {
+    val token: String get() = session.accessToken
+    val refreshToken: String get() = session.refreshToken
+}
+
+data class ClientSessionCredentials(
+    val accessToken: String,
+    val refreshToken: String,
+    val accessTokenExpiresAtEpochMs: Long,
+    val refreshTokenExpiresAtEpochMs: Long
 )
 
 data class UserDto(

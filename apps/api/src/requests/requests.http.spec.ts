@@ -130,6 +130,7 @@ test("HTTP Solicitudes externas: aislamiento empresarial y seguimiento autorizad
     await prisma.proyecto.updateMany({ where: { id: { in: projectIds } }, data: { responsableId: null } });
     await prisma.proyectoMiembro.deleteMany({ where: { proyectoId: { in: projectIds } } });
     await prisma.proyecto.deleteMany({ where: { id: { in: projectIds } } });
+    await prisma.sesionCliente.deleteMany({ where: { cuentaId: { in: accountIds } } });
     await prisma.cuentaCliente.deleteMany({ where: { id: { in: accountIds } } });
     await prisma.contactoCliente.deleteMany({ where: { clienteId: { in: clientIds } } });
     await prisma.cliente.deleteMany({ where: { id: { in: clientIds } } });

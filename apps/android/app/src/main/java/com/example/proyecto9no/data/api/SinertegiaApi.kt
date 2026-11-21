@@ -16,6 +16,12 @@ interface SinertegiaApi {
     @POST("client-auth/mobile/login")
     suspend fun login(@Body request: Map<String, String>): Response<JsonObject>
 
+    @POST("client-auth/mobile/refresh")
+    suspend fun refreshSession(@Body request: Map<String, String>): Response<JsonObject>
+
+    @POST("client-auth/mobile/logout")
+    suspend fun logoutSession(@Body request: Map<String, String>): Response<JsonObject>
+
     @POST("client-auth/password/mobile-forgot")
     suspend fun recoverPassword(@Body request: Map<String, String>): Response<JsonObject>
 

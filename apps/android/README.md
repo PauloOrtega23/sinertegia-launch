@@ -30,7 +30,11 @@ El APK queda en `app/build/outputs/apk/debug/app-debug.apk`.
 
 - Activación: `POST client-auth/activate`.
 - Login móvil: `POST client-auth/mobile/login`.
+- Renovación rotatoria: `POST client-auth/mobile/refresh`.
+- Cierre y revocación: `POST client-auth/mobile/logout`.
 - Recuperación: `POST client-auth/password/mobile-forgot`.
 - Perfil, proyectos, solicitudes, reuniones y entregables: rutas bajo `client/`.
 
-El JWT móvil dura 15 minutos y actualmente no existe refresh para cuentas cliente. Un HTTP 401 elimina la sesión local cifrada y solicita reautenticación; no debe convertirse en una lista vacía.
+El JWT móvil dura 15 minutos. La credencial de renovación se almacena exclusivamente en `EncryptedSharedPreferences`, rota en cada uso y conserva un vencimiento absoluto máximo de 30 días. Android serializa renovaciones concurrentes, renueva anticipadamente o tras un único HTTP 401 y elimina la sesión local cuando la API confirma revocación o vencimiento. Un error temporal de red o HTTP 5xx no borra una sesión todavía recuperable.
+
+La migración `20261120200000_client_mobile_sessions` debe desplegarse en la API antes de distribuir un APK que consuma este contrato. La API anterior no devuelve `refreshToken` ni `refreshExpiresIn`.

@@ -6,6 +6,8 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import retrofit2.Response
 import java.util.Locale
@@ -19,7 +21,14 @@ data class DownloadedDocument(
 )
 
 /** Datos reales. Un fallo HTTP, de credenciales o de red NUNCA se convierte en éxito ficticio. */
-class SinertegiaRepository(private val api: SinertegiaApi) {
+class SinertegiaRepository(
+    private val api: SinertegiaApi,
+    private val sessionStore: ClientSessionStore? = null,
+    private val now: () -> Long = System::currentTimeMillis
+) {
+    private val refreshMutex = Mutex()
+    private val refreshThresholdMs = 60_000L
+
     private fun bearer(token: String) = "Bearer $token"
 
     private fun <T> Response<T>.required(): T {
@@ -53,6 +62,90 @@ class SinertegiaRepository(private val api: SinertegiaApi) {
     private fun JsonObject.number(key: String): Double? = get(key)?.takeUnless { it.isJsonNull }?.asDouble
     private fun JsonArray.objects(): List<JsonObject> = mapNotNull { if (it.isJsonObject) it.asJsonObject else null }
 
+    private fun JsonObject.sessionCredentials(): ClientSessionCredentials {
+        val accessToken = string("accessToken")
+        val refreshToken = string("refreshToken")
+        val accessSeconds = get("expiresIn")?.asLong ?: 0L
+        val refreshSeconds = get("refreshExpiresIn")?.asLong ?: 0L
+        require(accessToken.isNotBlank()) { "La respuesta no contiene access token" }
+        require(refreshToken.isNotBlank()) { "La respuesta no contiene credencial de renovación" }
+        require(accessSeconds > 0 && refreshSeconds > 0) {
+            "La respuesta no contiene vencimientos de sesión válidos"
+        }
+        val current = now()
+        return ClientSessionCredentials(
+            accessToken = accessToken,
+            refreshToken = refreshToken,
+            accessTokenExpiresAtEpochMs = current + accessSeconds * 1_000,
+            refreshTokenExpiresAtEpochMs = current + refreshSeconds * 1_000
+        )
+    }
+
+    private suspend fun refreshAccessToken(observedAccessToken: String?): String {
+        val store = sessionStore ?: throw ApiHttpException(401, "La sesión expiró. Inicia sesión nuevamente.")
+        return refreshMutex.withLock {
+            val current = store.loadSession()
+                ?: throw ApiHttpException(401, "La sesión expiró. Inicia sesión nuevamente.")
+            if (
+                observedAccessToken != null &&
+                current.credentials.accessToken != observedAccessToken
+            ) {
+                return@withLock current.credentials.accessToken
+            }
+            if (current.credentials.refreshTokenExpiresAtEpochMs <= now()) {
+                store.clearSession()
+                throw ApiHttpException(401, "La sesión expiró. Inicia sesión nuevamente.")
+            }
+            val response = api.refreshSession(
+                mapOf("refreshToken" to current.credentials.refreshToken)
+            )
+            if (!response.isSuccessful) {
+                if (response.code() in listOf(400, 401)) {
+                    store.clearSession()
+                    throw ApiHttpException(401, "La sesión expiró o fue revocada. Inicia sesión nuevamente.")
+                }
+                response.required()
+            }
+            val credentials = response.required().sessionCredentials()
+            if (!store.saveSession(current.copy(credentials = credentials))) {
+                // El servidor ya rotó la credencial. Si no podemos proteger la
+                // nueva, intentamos revocarla antes de descartar la copia local.
+                runCatching {
+                    api.logoutSession(mapOf("refreshToken" to credentials.refreshToken)).required()
+                }
+                store.clearSession()
+                throw ApiHttpException(
+                    401,
+                    "No fue posible proteger la sesión. Inicia sesión nuevamente."
+                )
+            }
+            credentials.accessToken
+        }
+    }
+
+    private suspend fun usableAccessToken(initialToken: String): String {
+        val stored = sessionStore?.loadSession() ?: return initialToken
+        return if (stored.credentials.accessTokenExpiresAtEpochMs - now() <= refreshThresholdMs) {
+            refreshAccessToken(stored.credentials.accessToken)
+        } else {
+            stored.credentials.accessToken
+        }
+    }
+
+    private suspend fun <T> authenticated(
+        initialToken: String,
+        request: suspend (String) -> Response<T>
+    ): T {
+        val accessToken = usableAccessToken(initialToken)
+        var response = request(accessToken)
+        if (response.code() == 401 && sessionStore != null) {
+            val refreshed = refreshAccessToken(accessToken)
+            response = request(refreshed)
+            if (response.code() == 401) sessionStore.clearSession()
+        }
+        return response.required()
+    }
+
     private suspend fun user(token: String): UserDto {
         val account = api.me(bearer(token)).required()
         val contact = account.child("contacto")
@@ -69,20 +162,27 @@ class SinertegiaRepository(private val api: SinertegiaApi) {
                 "Escribe token:código de la invitación. Solicítalos al administrador."
             }
             val result = api.activateAccount(mapOf("token" to parts[0], "codigo" to parts[1], "password" to request.password)).required()
-            val token = result.string("accessToken")
-            require(token.isNotBlank()) { "La respuesta de activación no contiene token" }
-            val identity = user(token)
+            val session = result.sessionCredentials()
+            val identity = user(session.accessToken)
             require(identity.email.equals(request.email.trim(), ignoreCase = true)) { "El correo no coincide con la invitación" }
-            AuthResponse(token, identity)
+            AuthResponse(session, identity)
         }
     }
 
     suspend fun login(request: LoginRequest): Result<AuthResponse> = withContext(Dispatchers.IO) {
         runCatching {
             val result = api.login(mapOf("correo" to request.email.trim().lowercase(Locale.ROOT), "password" to request.password)).required()
-            val token = result.string("accessToken")
-            require(token.isNotBlank()) { "La respuesta de inicio de sesión no contiene token" }
-            AuthResponse(token, user(token))
+            val session = result.sessionCredentials()
+            AuthResponse(session, user(session.accessToken))
+        }
+    }
+
+    suspend fun logout(refreshToken: String?): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            if (!refreshToken.isNullOrBlank()) {
+                api.logoutSession(mapOf("refreshToken" to refreshToken)).required()
+            }
+            Unit
         }
     }
 
@@ -99,11 +199,11 @@ class SinertegiaRepository(private val api: SinertegiaApi) {
     )
 
     suspend fun getClientProjects(token: String): Result<List<ProjectDto>> = withContext(Dispatchers.IO) {
-        runCatching { api.getClientProjects(bearer(token)).required().array("data").objects().map(::project) }
+        runCatching { authenticated(token) { api.getClientProjects(bearer(it)) }.array("data").objects().map(::project) }
     }
 
     suspend fun getProjectDetail(token: String, projectId: String): Result<ProjectDto> = withContext(Dispatchers.IO) {
-        runCatching { project(api.getProjectDetail(bearer(token), projectId).required()) }
+        runCatching { project(authenticated(token) { api.getProjectDetail(bearer(it), projectId) }) }
     }
 
     private fun deliverable(o: JsonObject): DeliverableDto {
@@ -134,10 +234,10 @@ class SinertegiaRepository(private val api: SinertegiaApi) {
 
     suspend fun getProjectDeliverables(token: String, projectId: String): Result<List<DeliverableDto>> = withContext(Dispatchers.IO) {
         runCatching {
-            val summaries = api.getClientDeliverables(bearer(token)).required().array("data").objects()
+            val summaries = authenticated(token) { api.getClientDeliverables(bearer(it)) }.array("data").objects()
                 .filter { it.child("proyecto").string("id") == projectId }
             summaries.map { summary ->
-                deliverable(api.getDeliverableDetail(bearer(token), summary.string("id")).required())
+                deliverable(authenticated(token) { api.getDeliverableDetail(bearer(it), summary.string("id")) })
             }
         }
     }
@@ -148,9 +248,13 @@ class SinertegiaRepository(private val api: SinertegiaApi) {
         versionId: String
     ): Result<DownloadedDocument> = withContext(Dispatchers.IO) {
         runCatching {
-            val response = api.downloadDeliverableVersion(bearer(token), deliverableId, versionId)
-            val body = response.required()
-            val disposition = response.headers()["Content-Disposition"].orEmpty()
+            var response: Response<okhttp3.ResponseBody>? = null
+            val body = authenticated(token) {
+                api.downloadDeliverableVersion(bearer(it), deliverableId, versionId)
+                    .also { result -> response = result }
+            }
+            val authenticatedResponse = requireNotNull(response)
+            val disposition = authenticatedResponse.headers()["Content-Disposition"].orEmpty()
             val encodedName = Regex("filename\\*=UTF-8''([^;]+)", RegexOption.IGNORE_CASE)
                 .find(disposition)?.groupValues?.getOrNull(1)
             val fallbackName = Regex("filename=\\\"?([^;\\\"]+)", RegexOption.IGNORE_CASE)
@@ -160,7 +264,7 @@ class SinertegiaRepository(private val api: SinertegiaApi) {
             }.getOrDefault("entregable")
             DownloadedDocument(
                 fileName = fileName.substringAfterLast('/').substringAfterLast('\\'),
-                mimeType = response.headers()["Content-Type"] ?: "application/octet-stream",
+                mimeType = authenticatedResponse.headers()["Content-Type"] ?: "application/octet-stream",
                 bytes = body.bytes()
             )
         }
@@ -179,8 +283,10 @@ class SinertegiaRepository(private val api: SinertegiaApi) {
                 "REQUEST_CORRECTION", "CHANGES_REQUESTED" -> "CHANGES_REQUESTED"
                 else -> throw IllegalArgumentException("Acción de revisión desconocida")
             }
-            api.respondDeliverable(bearer(token), deliverableId, versionId,
-                mapOf("decision" to decision, "comentario" to comment)).required()
+            authenticated(token) {
+                api.respondDeliverable(bearer(it), deliverableId, versionId,
+                    mapOf("decision" to decision, "comentario" to comment))
+            }
             Unit
         }
     }
@@ -206,23 +312,23 @@ class SinertegiaRepository(private val api: SinertegiaApi) {
     )
 
     suspend fun getClientRequests(token: String): Result<List<ClientRequestDto>> = withContext(Dispatchers.IO) {
-        runCatching { api.getClientRequests(bearer(token)).required().array("data").objects().map(::request) }
+        runCatching { authenticated(token) { api.getClientRequests(bearer(it)) }.array("data").objects().map(::request) }
     }
 
     suspend fun createRequest(token: String, subject: String, description: String, projectId: String?): Result<ClientRequestDto> = withContext(Dispatchers.IO) {
         runCatching {
             require(!projectId.isNullOrBlank()) { "Selecciona un proyecto para registrar la solicitud" }
-            request(api.createRequest(bearer(token), mapOf("titulo" to subject, "descripcion" to description, "proyectoId" to projectId)).required())
+            request(authenticated(token) { api.createRequest(bearer(it), mapOf("titulo" to subject, "descripcion" to description, "proyectoId" to projectId)) })
         }
     }
 
     suspend fun getRequestDetail(token: String, requestId: String): Result<ClientRequestDto> = withContext(Dispatchers.IO) {
-        runCatching { request(api.getRequestDetail(bearer(token), requestId).required()) }
+        runCatching { request(authenticated(token) { api.getRequestDetail(bearer(it), requestId) }) }
     }
 
     suspend fun addRequestComment(token: String, requestId: String, content: String): Result<CommentDto> = withContext(Dispatchers.IO) {
         runCatching {
-            val created = api.addRequestComment(bearer(token), requestId, mapOf("contenido" to content)).required()
+            val created = authenticated(token) { api.addRequestComment(bearer(it), requestId, mapOf("contenido" to content)) }
             CommentDto(created.string("id"), created.string("contenido"), "Tú", created.string("createdAt"))
         }
     }
@@ -241,7 +347,7 @@ class SinertegiaRepository(private val api: SinertegiaApi) {
     )
 
     suspend fun getClientMeetings(token: String): Result<List<MeetingDto>> = withContext(Dispatchers.IO) {
-        runCatching { api.getClientMeetings(bearer(token)).required().array("data").objects().map(::meeting) }
+        runCatching { authenticated(token) { api.getClientMeetings(bearer(it)) }.array("data").objects().map(::meeting) }
     }
 
     suspend fun proposeMeeting(
@@ -262,14 +368,14 @@ class SinertegiaRepository(private val api: SinertegiaApi) {
                 "fin" to end
             )
             description?.trim()?.takeIf { it.isNotBlank() }?.let { body["descripcion"] = it }
-            meeting(api.proposeMeeting(bearer(token), body).required())
+            meeting(authenticated(token) { api.proposeMeeting(bearer(it), body) })
         }
     }
 
     suspend fun respondMeeting(token: String, meetingId: String, action: String): Result<MeetingDto> = withContext(Dispatchers.IO) {
         runCatching {
             require(action == "ACCEPT_ALTERNATIVE") { "Solo es posible aceptar una alternativa en esta versión" }
-            meeting(api.acceptAlternative(bearer(token), meetingId).required())
+            meeting(authenticated(token) { api.acceptAlternative(bearer(it), meetingId) })
         }
     }
 
