@@ -55,6 +55,28 @@ class VisualIdentityTest {
         assertTrue(source.contains("Text(\"Volver a solicitudes\")"))
     }
 
+    @Test
+    fun `los errores de proyecto y entregables no mantienen una carga infinita`() {
+        val source = projectFile(
+            "src/main/java/com/example/proyecto9no/ui/screens/MainAppScreen.kt"
+        ).readText()
+
+        assertTrue(source.contains("ProjectDetailUiState.Error"))
+        assertTrue(source.contains("Text(\"Volver a proyectos\")"))
+        assertTrue(source.contains("DeliverablesUiState.Error"))
+        assertTrue(source.contains("Text(\"Reintentar entregables\")"))
+    }
+
+    @Test
+    fun `el comentario solo se limpia despues de confirmacion exitosa`() {
+        val source = projectFile(
+            "src/main/java/com/example/proyecto9no/ui/screens/MainAppScreen.kt"
+        ).readText()
+
+        assertTrue(source.contains("if (success) commentInput = \"\""))
+        assertTrue(source.contains("enabled = commentInput.isNotBlank() && !commentSubmitting"))
+    }
+
     private fun projectFile(relativePath: String): File = listOf(
         File(relativePath),
         File("app", relativePath),

@@ -140,6 +140,37 @@ class PersistentSessionRepositoryTest {
     }
 
     @Test
+    fun `una rotacion tardia no restaura la sesion de una cuenta anterior`() = runBlocking {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when (request.path) {
+                "/api/v1/client-auth/mobile/refresh" -> {
+                    store.value = session(expiresAt = clock + 500_000).copy(
+                        credentials = session(expiresAt = clock + 500_000).credentials.copy(
+                            accessToken = "account-b-access",
+                            refreshToken = "account-b-refresh"
+                        ),
+                        userEmail = "account-b@example.test"
+                    )
+                    refreshResponse("late-account-a-access", "late-account-a-refresh", 2_000_000)
+                }
+                "/api/v1/client-auth/mobile/logout" -> MockResponse().setResponseCode(201).json("""{"loggedOut":true}""")
+                else -> MockResponse().setResponseCode(404)
+            }
+        }
+
+        val error = repository.getClientProjects("old-access").exceptionOrNull()
+
+        assertTrue(error is ApiHttpException)
+        assertEquals(401, (error as ApiHttpException).statusCode)
+        assertEquals("account-b-refresh", store.loadSession()?.credentials?.refreshToken)
+        val refresh = server.takeRequest()
+        val revokedLateCredential = server.takeRequest()
+        assertEquals("/api/v1/client-auth/mobile/refresh", refresh.path)
+        assertEquals("/api/v1/client-auth/mobile/logout", revokedLateCredential.path)
+        assertTrue(revokedLateCredential.body.readUtf8().contains("late-account-a-refresh"))
+    }
+
+    @Test
     fun `login exige y conserva ambas credenciales en la respuesta`() = runBlocking {
         server.enqueue(refreshResponse("login-access", "login-refresh", 2_592_000))
         server.enqueue(MockResponse().setResponseCode(200).json(

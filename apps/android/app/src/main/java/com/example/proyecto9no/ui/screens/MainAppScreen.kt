@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.sp
 import com.example.proyecto9no.R
 import com.example.proyecto9no.data.model.*
 import com.example.proyecto9no.ui.theme.*
+import com.example.proyecto9no.ui.viewmodel.DeliverablesUiState
+import com.example.proyecto9no.ui.viewmodel.ProjectDetailUiState
 import com.example.proyecto9no.ui.viewmodel.RequestDetailUiState
 import com.example.proyecto9no.ui.viewmodel.SinertegiaViewModel
 import androidx.compose.ui.res.painterResource
@@ -67,9 +69,9 @@ fun MainAppScreen(
     val requests by viewModel.requests.collectAsState()
     val meetings by viewModel.meetings.collectAsState()
     val notifications by viewModel.notifications.collectAsState()
-    val selectedProject by viewModel.selectedProject.collectAsState()
-    val deliverables by viewModel.deliverables.collectAsState()
+    val projectDetailState by viewModel.projectDetailState.collectAsState()
     val requestDetailState by viewModel.requestDetailState.collectAsState()
+    val commentSubmitting by viewModel.commentSubmitting.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val documentToOpen by viewModel.documentToOpen.collectAsState()
     val context = LocalContext.current
@@ -124,6 +126,7 @@ fun MainAppScreen(
                 navigationIcon = {
                     if (selectedProjectId != null || selectedRequestId != null || showCreateRequest || showProposeMeeting || showNotifications || showAccount) {
                         IconButton(onClick = {
+                            if (selectedProjectId != null) viewModel.clearProjectDetail()
                             if (selectedRequestId != null) viewModel.clearRequestDetail()
                             selectedProjectId = null
                             selectedRequestId = null
@@ -207,17 +210,27 @@ fun MainAppScreen(
                             }
                             showAccount -> AccountScreen(viewModel, onLogout)
                             selectedProjectId != null -> {
-                                if (selectedProject != null) {
-                                    ProjectDetailScreen(
-                                        selectedProject!!,
-                                        deliverables,
-                                        onRespondDeliverable = { deliverableId, versionId, action, comment ->
-                                            viewModel.respondDeliverable(deliverableId, versionId, action, comment) {}
+                                when (val detailState = projectDetailState) {
+                                    ProjectDetailUiState.Idle,
+                                    is ProjectDetailUiState.Loading -> LoadingIndicator()
+                                    is ProjectDetailUiState.Loaded -> ProjectDetailScreen(
+                                        project = detailState.project,
+                                        deliverablesState = detailState.deliverables,
+                                        actionInProgress = isLoading,
+                                        onRetryDeliverables = { viewModel.retryProjectDeliverables(detailState.projectId) },
+                                        onRespondDeliverable = { deliverableId, versionId, action, comment, onSuccess ->
+                                            viewModel.respondDeliverable(deliverableId, versionId, action, comment, onSuccess)
                                         },
                                         onDownloadVersion = viewModel::downloadDeliverableVersion
                                     )
-                                } else {
-                                    LoadingIndicator()
+                                    is ProjectDetailUiState.Error -> ProjectDetailErrorScreen(
+                                        message = detailState.message,
+                                        onRetry = { viewModel.loadProjectDetail(detailState.projectId) },
+                                        onBack = {
+                                            viewModel.clearProjectDetail()
+                                            selectedProjectId = null
+                                        }
+                                    )
                                 }
                             }
                             selectedRequestId != null -> {
@@ -225,8 +238,8 @@ fun MainAppScreen(
                                     RequestDetailUiState.Idle,
                                     RequestDetailUiState.Loading -> LoadingIndicator()
                                     is RequestDetailUiState.Loaded -> {
-                                        RequestDetailScreen(detailState.request, viewModel) { reqId, comment ->
-                                            viewModel.addComment(reqId, comment)
+                                        RequestDetailScreen(detailState.request, commentSubmitting) { reqId, comment, onComplete ->
+                                            viewModel.addComment(reqId, comment, onComplete)
                                         }
                                     }
                                     is RequestDetailUiState.Error -> RequestDetailErrorScreen(
@@ -340,6 +353,53 @@ fun RequestDetailErrorScreen(
                 }
                 TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
                     Text("Volver a solicitudes")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ProjectDetailErrorScreen(
+    message: String,
+    onRetry: () -> Unit,
+    onBack: () -> Unit
+) {
+    Box(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(
+                    Icons.Default.ErrorOutline,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(42.dp)
+                )
+                Text(
+                    "No se pudo abrir el proyecto",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.Refresh, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Reintentar")
+                }
+                TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+                    Text("Volver a proyectos")
                 }
             }
         }
@@ -705,8 +765,10 @@ fun StatusChip(status: String) {
 @Composable
 fun ProjectDetailScreen(
     project: ProjectDto,
-    deliverables: List<DeliverableDto>,
-    onRespondDeliverable: (String, String, String, String?) -> Unit,
+    deliverablesState: DeliverablesUiState,
+    actionInProgress: Boolean,
+    onRetryDeliverables: () -> Unit,
+    onRespondDeliverable: (String, String, String, String?, () -> Unit) -> Unit,
     onDownloadVersion: (String, String) -> Unit
 ) {
     var commentText by remember { mutableStateOf("") }
@@ -743,12 +805,37 @@ fun ProjectDetailScreen(
             Text("Revise y apruebe versiones o solicite correcciones corporativas", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
         }
 
-        if (deliverables.isEmpty()) {
+        when (deliverablesState) {
+            DeliverablesUiState.Loading -> item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                }
+            }
+            is DeliverablesUiState.Error -> item {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("No fue posible cargar los entregables", fontWeight = FontWeight.Bold)
+                        Text(deliverablesState.message, style = MaterialTheme.typography.bodyMedium)
+                        OutlinedButton(onClick = onRetryDeliverables) {
+                            Icon(Icons.Default.Refresh, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Reintentar entregables")
+                        }
+                    }
+                }
+            }
+            is DeliverablesUiState.Loaded -> if (deliverablesState.items.isEmpty()) {
             item {
                 EmptyStateCard("No hay entregables publicados para este proyecto.")
             }
         } else {
-            items(deliverables) { deliverable ->
+            items(deliverablesState.items) { deliverable ->
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(deliverable.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -767,7 +854,10 @@ fun ProjectDetailScreen(
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text("Descargar")
                                 }
-                                Button(onClick = { onRespondDeliverable(deliverable.id, version.id, "APPROVE", null) }) {
+                                Button(
+                                    onClick = { onRespondDeliverable(deliverable.id, version.id, "APPROVE", null) {} },
+                                    enabled = !actionInProgress
+                                ) {
                                     Text("Proponer aprobación")
                                 }
                             }
@@ -787,11 +877,17 @@ fun ProjectDetailScreen(
                                     TextButton(onClick = { respondingVersionId = null }) { Text("Cancelar") }
                                     Button(
                                         onClick = {
-                                            onRespondDeliverable(deliverable.id, version.id, "REQUEST_CORRECTION", commentText)
-                                            respondingVersionId = null
-                                            commentText = ""
+                                            onRespondDeliverable(
+                                                deliverable.id,
+                                                version.id,
+                                                "REQUEST_CORRECTION",
+                                                commentText
+                                            ) {
+                                                respondingVersionId = null
+                                                commentText = ""
+                                            }
                                         },
-                                        enabled = commentText.isNotBlank()
+                                        enabled = commentText.isNotBlank() && !actionInProgress
                                     ) { Text("Enviar corrección") }
                                 }
                             }
@@ -799,6 +895,7 @@ fun ProjectDetailScreen(
                     }
                 }
             }
+        }
         }
     }
 }
@@ -943,8 +1040,8 @@ fun CreateRequestScreen(
 @Composable
 fun RequestDetailScreen(
     request: ClientRequestDto,
-    viewModel: SinertegiaViewModel,
-    onAddComment: (String, String) -> Unit
+    commentSubmitting: Boolean,
+    onAddComment: (String, String, (Boolean) -> Unit) -> Unit
 ) {
     var commentInput by remember { mutableStateOf("") }
 
@@ -1007,14 +1104,19 @@ fun RequestDetailScreen(
                     Button(
                         onClick = {
                             if (commentInput.isNotBlank()) {
-                                onAddComment(request.id, commentInput)
-                                commentInput = ""
+                                onAddComment(request.id, commentInput) { success ->
+                                    if (success) commentInput = ""
+                                }
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        enabled = commentInput.isNotBlank()
+                        enabled = commentInput.isNotBlank() && !commentSubmitting
                     ) {
-                        Text("Enviar Comentario")
+                        if (commentSubmitting) {
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        } else {
+                            Text("Enviar Comentario")
+                        }
                     }
                 }
             }

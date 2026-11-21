@@ -118,6 +118,15 @@ class SinertegiaRepository(
                 response.required()
             }
             val credentials = response.required().sessionCredentials()
+            val latest = store.loadSession()
+            if (latest?.credentials?.refreshToken != current.credentials.refreshToken) {
+                // La sesión fue cerrada o reemplazada mientras la rotación estaba
+                // en curso. La credencial nueva no debe reactivar la cuenta previa.
+                runCatching {
+                    api.logoutSession(mapOf("refreshToken" to credentials.refreshToken)).required()
+                }
+                throw ApiHttpException(401, "La sesión cambió durante la renovación. Inicia sesión nuevamente.")
+            }
             if (!store.saveSession(current.copy(credentials = credentials))) {
                 // El servidor ya rotó la credencial. Si no podemos proteger la
                 // nueva, intentamos revocarla antes de descartar la copia local.
@@ -392,7 +401,6 @@ class SinertegiaRepository(
         }
     }
 
-    /** No hay aún notificaciones CLIENT en Prisma. Nunca devolver ejemplos ficticios. */
     suspend fun getNotifications(token: String): Result<List<NotificationDto>> = withContext(Dispatchers.IO) {
         Result.failure(UnsupportedOperationException("Notificaciones para clientes pendientes de implementación en API"))
     }
