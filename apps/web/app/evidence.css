@@ -1,0 +1,22 @@
+.evidenceForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+  margin-top: 16px;
+}
+
+.evidenceForm label {
+  display: grid;
+  gap: 6px;
+  color: #5f6e82;
+  font-size: 0.75rem;
+  font-weight: 750;
+}
+
+.evidenceForm .btn { min-height: 42px; }
+
+@media (max-width: 760px) {
+  .evidenceForm { grid-template-columns: 1fr; }
+  .evidenceForm .btn { width: 100%; }
+}

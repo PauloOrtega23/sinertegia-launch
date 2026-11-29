@@ -1,0 +1,16 @@
+.deliverableForm{display:grid;grid-template-columns:1fr 1fr;gap:14px}.deliverableForm label{display:grid;gap:6px;color:#5f6e82;font-size:.76rem;font-weight:750}.deliverableForm input,.deliverableForm select,.deliverableForm textarea,.versionForm input{padding:10px 11px;border:1px solid #d9d1c3;border-radius:10px;background:#fbf9f5;color:#0c203a;font:inherit}.deliverableForm .wide{grid-column:1/-1}.versionForm{display:flex;gap:12px;align-items:center}.versionForm input{flex:1}@media(max-width:650px){.deliverableForm{grid-template-columns:1fr}.deliverableForm .wide{grid-column:auto}.versionForm{align-items:stretch;flex-direction:column}.versionForm .btn{width:100%}}
+/* Revisión de versiones y publicación explícita para cuentas cliente */
+.deliverableVersions{background:#f5f2eb;color:#0c203a}
+.versionList{display:grid;gap:14px;margin-top:15px}
+.deliverableVersion{padding:18px;border:1px solid #d9d1c3;border-radius:14px;background:#faf8f3}
+.deliverableVersionHeader{display:flex;align-items:start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.deliverableVersionHeader strong{overflow-wrap:anywhere;color:#0c203a}
+.deliverableVersionStatuses{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.deliverableVersionActions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.deliverableVersionActions form{margin:0}
+.deliverableResponses{border-top:1px solid #d9d1c3;margin-top:14px;padding-top:12px}
+.deliverableResponses h3{margin:0 0 10px;color:#0c203a;font-size:.9rem}
+.deliverableResponses ul{list-style:none;padding:0;display:grid;gap:10px}
+.deliverableResponses li{padding:10px;background:#eee8de;border-radius:8px;color:#0c203a;overflow-wrap:anywhere;font-size:.85rem}
+.deliverableResponses time{font-size:.75rem;color:#5f6e82}
+.deliverableResponses li p{margin:6px 0 0;white-space:pre-wrap}

@@ -1,0 +1,116 @@
+/* PREMIUM V5: compositional fixes for the actual Dashboard, Kanban and Gantt.
+   Keeps the approved navy / gold / warm-paper identity. No mock metrics. */
+:root { --v5-ink:#112b43; --v5-paper:#f9f6ef; --v5-gold:#d4a84e; --v5-line:#dacdb9; }
+
+/* Dashboard. The previous right analysis card was twice as tall, leaving a void below progress. */
+.dashboardInsightGridV5{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch;margin:0 0 14px}
+.dashboardInsightGridV5>.darkPanel{min-width:0;min-height:280px;padding:25px 27px!important;border:1px solid rgba(224,185,103,.24)!important}
+.dashboardInsightGridV5 .panelHeading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin:0}
+.dashboardInsightGridV5 .panelHeading h2{font-size:clamp(18px,1.5vw,21px)!important;margin:6px 0 0;line-height:1.25}
+.dashboardCompletionValueV5{display:grid;place-items:center;min-width:64px;padding:8px 12px;color:#14283c;font:800 20px Sora,Inter,sans-serif;background:#eec05d;border-radius:10px;letter-spacing:-.04em}
+.dashboardCompletionCountsV5{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:31px 0 18px}
+.dashboardCompletionCountsV5>div{min-width:0;padding:12px 14px;background:rgba(255,255,255,.055);border:1px solid rgba(215,185,131,.16);border-radius:11px;display:grid;gap:6px}
+.dashboardCompletionCountsV5 strong{font:800 25px Sora,Inter,sans-serif;color:#f2ca75;line-height:1}
+.dashboardCompletionCountsV5 span{font-size:11px;line-height:1.4;color:#d1dce5}
+.dashboardCompletionTrackV5{height:11px;border-radius:30px;overflow:hidden;background:#34495e;border:1px solid rgba(255,255,255,.13)}
+.dashboardCompletionTrackV5>span{display:block;height:100%;border-radius:30px;background:linear-gradient(90deg,#be8832,#f0d482);box-shadow:0 0 16px rgba(222,180,79,.33)}
+.dashboardCompletionNoteV5{margin:13px 0 0!important;color:#bdcddd!important;font-size:11px!important;line-height:1.65!important;max-width:520px}
+.dashboardMixV5 .panelHeading{align-items:center}
+.dashboardInsightLinkV5{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;color:#efd18b;font-size:11px;font-weight:800;text-decoration:none}
+.dashboardInsightLinkV5:hover{text-decoration:underline;color:#fff0b7}
+.dashboardMixBodyV5{display:grid;grid-template-columns:148px minmax(0,1fr);gap:27px;align-items:center;margin-top:19px}
+.dashboardMixBodyV5 .dashboardDonut{width:145px;height:145px;filter:drop-shadow(0 8px 16px rgba(0,0,0,.24))}
+.dashboardMixBodyV5 .dashboardDonutHole{width:106px;height:106px}
+.dashboardMixLegendV5{display:grid;gap:4px;list-style:none;padding:0;margin:0;min-width:0}
+.dashboardMixLegendV5 li{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:12px;align-items:center;min-width:0;padding:8px 0;border-bottom:1px solid rgba(218,232,241,.11);color:#d6e2ec;font-size:12px;line-height:1.45}
+.dashboardMixLegendV5 li:last-child{border-bottom:0}
+.dashboardMixLegendV5 li strong{color:#f6d18a;font-size:14px}
+.dashboardMixColorV5{width:10px;height:10px;border-radius:4px}
+.dashboardPulseStripV5{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:0 0 18px}
+.dashboardPulseCardV5{min-width:0;min-height:120px;padding:16px 19px;display:grid;align-content:start;gap:7px;background:linear-gradient(135deg,#fcfaf5,#efe9de);border:1px solid #e1d6c7;border-top:3px solid #d4a84e;border-radius:13px;text-decoration:none;box-shadow:0 10px 24px rgba(0,0,0,.12);transition:transform .15s ease,box-shadow .15s ease}
+.dashboardPulseCardV5:hover{transform:translateY(-2px);box-shadow:0 13px 25px rgba(0,0,0,.17)}
+.dashboardPulseCardV5:focus-visible{outline:3px solid #e5b95e;outline-offset:3px}
+.dashboardPulseCardV5>span{font-size:12px;color:#40566d;font-weight:750;line-height:1.35}
+.dashboardPulseCardV5>strong{font:800 27px Sora,Inter,sans-serif;color:#0b2943;line-height:1.1}
+.dashboardPulseCardV5>small{display:inline-flex;align-items:center;gap:6px;color:#906522;font-size:10px;font-weight:750;line-height:1.4}
+
+/* Kanban: readable workboard. Visibility, explicit status selector and card metadata. */
+.kanbanWorkspaceV4 .kanbanToolbarV4{margin-bottom:13px;padding:20px 23px}
+.kanbanWorkspaceV4 .kanbanHelp{font-size:12px;margin:10px 3px 13px}
+.kanbanSnapshotV5{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 11px}
+.kanbanSnapshotV5>div{display:flex;align-items:center;gap:12px;padding:13px 15px;background:#f7f2e9;border:1px solid #dfd4c5;border-radius:12px;min-width:0}
+.kanbanSnapshotV5 strong{font:800 21px Sora,Inter,sans-serif;color:#a57523}
+.kanbanSnapshotV5 span{font-size:12px;color:#384f65;line-height:1.4;font-weight:650}
+.kanbanWorkspaceV4 .kanbanBoard{gap:13px;padding:3px 3px 14px;scroll-padding-left:3px;overscroll-behavior-inline:contain}
+.kanbanWorkspaceV4 .kanbanColumn{flex:1 0 220px;max-width:none;min-width:220px;min-height:255px!important;display:flex;flex-direction:column;padding:10px!important;background:#eee8de!important;border:1px solid #d8cbb9!important;border-radius:14px!important;box-shadow:0 6px 19px rgba(2,21,41,.12)}
+.kanbanWorkspaceV4 .kanbanColumn>header{min-height:48px;gap:10px;padding:9px 9px 14px!important;border-bottom:1px solid #d5c6af;margin-bottom:12px}
+.kanbanWorkspaceV4 .kanbanColumn h2{font-size:13px!important;color:#15324b!important;line-height:1.3}
+.kanbanWorkspaceV4 .kanbanColumn .kanbanCountV4{background:#dfd2bd!important;color:#23384d!important;min-width:28px;text-align:center;font-size:11px}
+.kanbanWorkspaceV4 .kanbanStack{display:flex;flex-direction:column;gap:10px;flex:1;min-width:0}
+.kanbanWorkspaceV4 .kanbanCard{padding:14px 13px!important;gap:9px!important;border-radius:11px!important;box-shadow:0 4px 12px rgba(10,25,39,.06)!important;border:1px solid #d8cbbb!important;border-left:3px solid #d0a149!important;background:#fffdf9!important}
+.kanbanWorkspaceV4 .kanbanCard>a{display:block;font-size:13px!important;line-height:1.45;font-weight:800;color:#102b43!important}
+.kanbanWorkspaceV4 .kanbanCard .kanbanCardOwnerV4{margin:0;line-height:1.4;color:#596f83!important}
+.kanbanCardContextV5{display:flex;flex-wrap:wrap;gap:5px;margin:1px 0 2px}
+.kanbanCardContextV5 span{display:inline-flex;padding:4px 7px;border-radius:6px;background:#f3ece0;color:#5c6a73;font-size:10px;font-weight:750;line-height:1.3}
+.kanbanWorkspaceV4 .kanbanControls{display:grid;grid-template-columns:minmax(0,1fr) 31px 31px 31px;gap:5px;align-items:end;margin-top:4px;padding-top:10px;border-top:1px solid #e2d7c7}
+.kanbanStatusSelectV5{grid-column:1/-1;display:grid;gap:5px;min-width:0}
+.kanbanStatusSelectV5>span{font-size:10px;color:#5a7184;font-weight:750}
+.kanbanStatusSelectV5 select{width:100%;min-height:35px;border:1px solid #d4c5ad;border-radius:8px;background:#faf6ed;color:#112a42;font:750 11px Inter,sans-serif;padding:6px 9px}
+.kanbanWorkspaceV4 .kanbanControls button{height:33px;min-height:33px;padding:5px 7px!important;border:1px solid #e0d5c4;color:#183148;font-size:11px}
+.kanbanWorkspaceV4 .kanbanControls button:first-of-type{min-width:0;font-size:11px;font-weight:750}
+.kanbanWorkspaceV4 .kanbanEmpty{padding:23px 10px!important;border:1px dashed #d1c3b1;border-radius:10px;margin:0;font-size:11px;color:#56697b;text-align:center;background:#f7f2e9}
+.kanbanWorkspaceV4 .kanbanFooterV4{margin:7px 3px 10px}
+
+/* Gantt: timeline first, consistent density, dates editing behind secondary disclosure. */
+.ganttWorkspaceV4{box-shadow:0 12px 30px rgba(0,0,0,.16);background:#fffdf9}
+.ganttWorkspaceV4 .ganttIntroV4{padding:22px 24px 17px}
+.ganttWorkspaceV4 .ganttIntroV4 h2{font-size:22px}
+.ganttWorkspaceV4 .ganttIntroV4 p{font-size:12px;max-width:560px}
+.ganttSummaryV5{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:12px 20px 14px;background:#f3ede2;border-bottom:1px solid #d9cbb7}
+.ganttSummaryV5>div{display:flex;align-items:center;gap:12px;padding:12px 14px;background:#fffcf5;border:1px solid #e0d5c5;border-radius:9px;min-width:0}
+.ganttSummaryV5 strong{color:#9e6e1d;font:800 23px Sora,Inter,sans-serif}
+.ganttSummaryV5 span{color:#485c70;font-size:12px;font-weight:700;line-height:1.3}
+.ganttWorkspaceV4 .ganttTableV4{min-width:930px}
+.ganttWorkspaceV4 .ganttAxisV4,.ganttWorkspaceV4 .ganttRowV4{grid-template-columns:minmax(180px,1.1fr) minmax(360px,2.6fr) minmax(165px,1fr);gap:18px;padding-left:22px;padding-right:22px}
+.ganttWorkspaceV4 .ganttAxisV4{background:#e8e0d3!important;color:#415870;font-size:12px;min-height:72px}
+.ganttWorkspaceV4 .ganttAxisDatesV4>span{color:#5d523e;font-size:10px;font-weight:750}
+.ganttWorkspaceV4 .ganttRowV4{min-height:78px;padding-top:13px;padding-bottom:13px;background:#fffdf9}
+.ganttWorkspaceV4 .ganttRowV4:nth-child(odd){background:#f7f1e7}
+.ganttWorkspaceV4 .ganttTaskNameV4>a{font-size:12px!important;line-height:1.4}
+.ganttWorkspaceV4 .ganttTaskNameV4 small{font-size:10px}
+.ganttWorkspaceV4 .ganttTrackV4{height:34px;background:repeating-linear-gradient(90deg,#e7ecf0 0,#e7ecf0 1px,#f0f3f4 1px,#f0f3f4 18px);border-color:#cfd9dd;overflow:hidden}
+.ganttWorkspaceV4 .ganttTickV4{background:#bac8d1;z-index:1}
+.ganttWorkspaceV4 .ganttBarV4{top:7px;height:19px;z-index:3;border-radius:5px;box-shadow:0 3px 9px rgba(111,75,16,.16)}
+.ganttTodayLineV5{position:absolute;top:0;bottom:0;width:2px;background:#ad5851;z-index:2}
+.ganttWorkspaceV4 .ganttLinksV4{gap:5px;align-content:center;line-height:1.35;font-size:11px}
+.ganttStatusV5{width:max-content;max-width:100%;display:inline-block;padding:5px 7px;border-radius:6px;background:#efe5d0;color:#74521e;font-size:10px;font-weight:800}
+.ganttStatusV5.taskStatusCOMPLETED{background:#dceee4;color:#216849}
+.ganttStatusV5.taskStatusCANCELLED{background:#e4e7eb;color:#59697a}
+.ganttStatusV5.taskStatusIN_PROGRESS{background:#dbe9f5;color:#18577e}
+.ganttDependenciesV5{display:grid;gap:5px;min-width:0}
+.ganttDependenciesV5 strong{color:#7e5b25;font-size:10px}
+.ganttDependenciesV5>a{color:#2c5575!important;font-size:11px;line-height:1.3;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:2px}
+.ganttNoDependencyV5{font-size:10px;color:#6d7a85}
+.ganttEditDatesV5{margin-top:1px;border-top:1px solid #e0d6c8;padding-top:6px}
+.ganttEditDatesV5>summary{cursor:pointer;color:#816027;font-weight:750;font-size:10px;padding:4px 0;user-select:none}
+.ganttEditDatesV5>summary:hover{color:#4e391b}
+.ganttEditDatesV5 .ganttDateForm{grid-template-columns:1fr;gap:7px;margin-top:8px}
+.ganttEditDatesV5 .ganttDateForm label{display:grid;gap:4px;color:#51657a;font-size:10px;font-weight:750}
+.ganttEditDatesV5 .ganttDateForm input{font-size:11px;height:33px;padding:4px 7px;width:100%;min-width:0}
+.ganttEditDatesV5 .ganttDateForm button{grid-column:1;height:32px}
+.ganttWorkspaceV4 .ganttFootnote{padding:14px 22px;font-size:12px;color:#475e72}
+
+@media(max-width:1250px){.dashboardPulseStripV5{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboardInsightGridV5{grid-template-columns:1fr}.dashboardInsightGridV5>.darkPanel{min-height:0}.dashboardMixBodyV5{max-width:620px}}
+@media(max-width:800px){.dashboardInsightGridV5>.darkPanel{padding:20px!important}.dashboardCompletionCountsV5{margin:20px 0 15px}.kanbanSnapshotV5{grid-template-columns:repeat(2,minmax(0,1fr))}.kanbanWorkspaceV4 .kanbanColumn{flex:0 0 255px;min-width:255px;max-width:255px}.ganttSummaryV5{padding:10px 12px}.ganttSummaryV5>div{padding:10px}}
+@media(max-width:580px){.dashboardMixBodyV5{grid-template-columns:105px minmax(0,1fr);gap:16px}.dashboardMixBodyV5 .dashboardDonut{width:105px;height:105px}.dashboardMixBodyV5 .dashboardDonutHole{width:75px;height:75px}.dashboardMixLegendV5 li{gap:7px;font-size:10px}.dashboardCompletionCountsV5{gap:6px}.dashboardCompletionCountsV5>div{padding:10px}.dashboardCompletionCountsV5 strong{font-size:19px}.dashboardCompletionCountsV5 span{font-size:10px}.dashboardPulseStripV5{gap:9px}.dashboardPulseCardV5{min-height:110px;padding:12px}.dashboardPulseCardV5>span{font-size:11px}.dashboardPulseCardV5>strong{font-size:23px}.ganttSummaryV5{grid-template-columns:1fr}.kanbanSnapshotV5>div{gap:8px;padding:10px}.kanbanSnapshotV5 strong{font-size:18px}.kanbanSnapshotV5 span{font-size:10px}}
+@media(prefers-reduced-motion:reduce){.dashboardPulseCardV5{transition:none}}
+
+/* Undated work is a meaningful empty state, never a fictional bar. */
+.ganttUnscheduledV5{padding:21px 24px;background:#fcfaf5;color:#153049}
+.ganttUnscheduledV5 h3{font-size:15px;color:#18334b;margin:0 0 7px}
+.ganttUnscheduledV5 p{font-size:12px;color:#647385;margin:0 0 13px}
+.ganttUnscheduledV5 ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ganttUnscheduledV5 li{min-width:0;display:grid;gap:5px;padding:12px;border:1px solid #e3d6c3;background:#fff;border-radius:9px}
+.ganttUnscheduledV5 li>a{color:#193950;font-size:12px;font-weight:800;overflow-wrap:anywhere}
+.ganttUnscheduledV5 li>span{color:#64788b;font-size:11px}
+@media(max-width:600px){.ganttUnscheduledV5 ul{grid-template-columns:1fr}}

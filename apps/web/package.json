@@ -6,15 +6,23 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "test:calendar": "node --experimental-strip-types --test tests/agenda-calendar.test.mjs",
+    "test:tasks": "node --experimental-strip-types --test tests/task-edit-input.test.mjs",
+    "test:priorities": "node --experimental-strip-types --test tests/work-priorities.test.mjs",
+    "test:dashboard": "node --experimental-strip-types --test tests/dashboard-preview.test.mjs",
+    "test:layout": "node --test tests/layout-patterns.test.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.105.3",
     "next": "^16.0.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "socket.io-client": "^4.8.4"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@types/node": "^24.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",

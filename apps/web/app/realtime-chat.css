@@ -1,0 +1,16 @@
+.chatUnreadSummary {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 12px;
+  color: #b9c6d5;
+  font-size: 0.8rem;
+}
+
+.socketState { font-weight: 700; }
+.socketState.online { color: #4f8c61; }
+.socketState.connecting,
+.socketState.offline { color: #a77a22; }
+.socketState.denied { color: #a3484f; }
+
+.chatSurface > .notice { margin: 12px 20px 0; }

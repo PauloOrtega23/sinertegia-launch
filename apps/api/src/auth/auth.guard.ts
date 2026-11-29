@@ -3,7 +3,7 @@ import { JwtService } from "@nestjs/jwt";
 import type { Request } from "express";
 import { PrismaService } from "../prisma.service";
 
-export type AuthUser = { id: string; nombre: string; correo: string; roles: string[] };
+export type AuthUser = { id: string; nombre: string; correo: string; roles: string[]; puedeCrearProyectos: boolean };
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(private readonly jwt: JwtService, private readonly prisma: PrismaService) {}
@@ -17,7 +17,7 @@ export class AuthGuard implements CanActivate {
         include: { roles: { include: { rol: true } } } });
       if (!user?.activo) throw new UnauthorizedException();
       req.user = { id: user.id, nombre: user.nombre, correo: user.correo,
-        roles: user.roles.map(r => r.rol.codigo) };
+        roles: user.roles.map(r => r.rol.codigo), puedeCrearProyectos: user.puedeCrearProyectos };
       return true;
     } catch { throw new UnauthorizedException("Sesión no válida o expirada"); }
   }

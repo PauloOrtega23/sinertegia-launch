@@ -1,0 +1,45 @@
+/* Premium v2 — Agenda only. Shared navigation, buttons and surfaces stay global. */
+.agendaSurface{background:#f5f2eb;color:#0c203a}
+.agendaHeader{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;padding:17px 20px;border-bottom:1px solid #d9d1c3}
+.agendaViewTabs{display:inline-flex;align-items:center;gap:3px;padding:4px;border:1px solid #d9d1c3;background:#eee8de;border-radius:12px}
+.agendaViewTabs a{padding:8px 14px;border-radius:8px;color:#55657b;font-weight:750;font-size:.8rem;transition:background .15s,color .15s}
+.agendaViewTabs a:hover,.agendaViewTabs a:focus-visible{color:#0c203a;background:#fbf9f5}
+.agendaViewTabs a.active{background:#0a2340;color:#f5f2eb;box-shadow:0 2px 8px rgba(7,26,47,.15)}
+.agendaNavigate{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.agendaNavigate h2{margin:0;min-width:170px;text-align:center;font-family:Sora,Inter,ui-sans-serif,sans-serif;font-size:.95rem;color:#0c203a;text-transform:capitalize}
+.agendaNavArrow{display:grid;place-items:center;width:34px;height:36px;border:1px solid #d9d1c3;border-radius:8px;font-size:1.5rem;color:#0c203a;background:#fbf9f5;line-height:1}
+.agendaTodayButton{padding:9px 11px;border:1px solid #d9d1c3;border-radius:8px;background:#fbf9f5;color:#0c203a;font-size:.8rem;font-weight:750}
+.agendaNavArrow:hover,.agendaTodayButton:hover{background:#eee8de}
+.agendaCount{margin-left:auto;align-self:center;color:#5f6e82;font-size:.78rem}
+.agendaCalendar{padding:14px 18px 10px}
+.agendaWeekdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;color:#647189;font-size:.73rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+.agendaWeekdays span{padding:10px 4px}
+.agendaCalendarGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid #d9d1c3;border-left:1px solid #d9d1c3;border-radius:12px;overflow:hidden}
+.agendaDay{min-width:0;min-height:124px;border-right:1px solid #d9d1c3;border-bottom:1px solid #d9d1c3;background:#faf8f3;padding:9px 8px 11px}
+.agendaDayOutside{background:#eeeae2}
+.agendaDayOutside .agendaDayNumber{color:#8992a0}
+.agendaDayToday{background:#f3eddf;box-shadow:inset 0 0 0 2px rgba(212,168,78,.45)}
+.agendaDayHeading{display:flex;align-items:center;gap:5px;margin-bottom:7px}
+.agendaDayNumber{display:grid;place-items:center;width:27px;height:27px;border-radius:50%;color:#0c203a;font-size:.83rem;font-weight:800}
+.agendaDayToday .agendaDayNumber{background:#0a2340;color:#f5f2eb}
+.agendaDayNumber:hover{background:#e3d5b6}
+.agendaTodayLabel{font-size:.59rem;letter-spacing:.06em;text-transform:uppercase;color:#8b6a21;font-weight:800}
+.agendaDayItems{display:grid;gap:5px;min-width:0}
+.agendaEvent{display:flex;gap:5px;align-items:center;min-width:0;border-left:3px solid #ca9937;border-radius:5px;padding:6px 7px;background:#f2e5c9;color:#42351b;font-size:.69rem;line-height:1.25}
+.agendaEvent:hover{filter:brightness(.96)}
+.agendaEventTASK{border-color:#527cad;background:#dfe9f2;color:#183f69}
+.agendaEventEVENT{border-color:#499578;background:#dbeee3;color:#1a614e}
+.agendaEventKind{font-size:.59rem;font-weight:800;text-transform:uppercase;white-space:nowrap}
+.agendaEventTitle{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:700}
+.agendaMoreLink{padding:3px 5px;color:#84621d;text-decoration:underline;font-size:.69rem;font-weight:750}
+.agendaTimeZoneNote{color:#617187;font-size:.7rem;margin:12px 2px 4px}
+.agendaCalendarweek .agendaDay{min-height:280px}
+.agendaCalendarday .agendaCalendarGrid{grid-template-columns:1fr}
+.agendaCalendarday .agendaDay{min-height:300px;padding:18px}
+.agendaCalendarday .agendaEvent,.agendaCalendarweek .agendaEvent{padding:10px;font-size:.8rem}
+.agendaCalendarday .agendaEventKind,.agendaCalendarweek .agendaEventKind{font-size:.7rem}
+.agendaNoActivity{margin:20px 0;color:#617187}
+.agendaSurface a:focus-visible,.agendaSurface input:focus-visible,.agendaSurface select:focus-visible,.agendaSurface button:focus-visible{outline:3px solid rgba(212,168,78,.7);outline-offset:2px}
+@media(max-width:950px){.agendaEvent{display:grid;gap:2px}.agendaCalendar{padding:10px}.agendaDay{padding:7px 5px;min-height:110px}.agendaDayNumber{width:24px;height:24px}.agendaTodayLabel{display:none}.agendaEvent{padding:5px}.agendaCount{margin-left:0}}
+@media(max-width:620px){.agendaHeader{padding:12px;align-items:stretch}.agendaViewTabs{justify-content:space-around}.agendaViewTabs a{flex:1;text-align:center;padding:9px 6px}.agendaNavigate{justify-content:space-between;gap:6px}.agendaNavigate h2{min-width:0;flex:1;font-size:.8rem}.agendaCalendar{padding:8px}.agendaWeekdays{font-size:.62rem}.agendaDay{min-height:85px;padding:4px 2px}.agendaDayHeading{justify-content:center}.agendaEvent{padding:4px 2px;border-left-width:2px}.agendaEventKind{display:none}.agendaEventTitle{font-size:.57rem}.agendaCalendarweek .agendaCalendarGrid{display:grid;grid-template-columns:1fr}.agendaCalendarweek .agendaWeekdays{display:none}.agendaCalendarweek .agendaDay{min-height:88px}.agendaCalendarweek .agendaEvent{display:flex}.agendaCalendarweek .agendaEventKind{display:inline}.agendaCalendarday .agendaDay{padding:12px}.agendaCalendarweek .agendaDayNumber{width:auto}.agendaTimeZoneNote{padding:0 6px}.agendaCount{width:100%}}
+@media(prefers-reduced-motion:reduce){.agendaViewTabs a{transition:none}}

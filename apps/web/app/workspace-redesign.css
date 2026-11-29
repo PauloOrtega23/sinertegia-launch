@@ -1,0 +1,155 @@
+/* Sinertegia Launch Premium v2 · arquitectura centrada en proyectos.
+   Paleta aprobada: azul profundo, superficies marfil y acentos dorados. */
+:root{--work-navy:#071a2f;--work-navy-2:#0a2340;--work-gold:#d4a84e;--work-gold-hover:#e0b95e;--work-paper:#f5f2eb;--work-paper-soft:#eee8de;--work-border:#d9d1c3;--work-ink:#0c203a;--work-muted:#5f6e82}
+.navLabelSecondary{margin-top:17px!important;padding-bottom:4px!important}
+.nav a.navShortcut{color:#a9b9c8;font-size:12px;padding:8px 12px 8px 25px;border-left:1px solid rgba(212,168,78,.24);border-radius:0 8px 8px 0;margin-left:9px}
+.nav a.navShortcut .uiIcon{color:var(--work-gold);width:15px}
+.nav a.navShortcut.active{background:rgba(212,168,78,.16);border-left:2px solid var(--work-gold)}
+.topbarUser{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Portafolio: categorías reales del usuario */
+.roleScopeGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 18px}
+.roleScopeCard{min-width:0;text-decoration:none;color:var(--work-paper);border:1px solid rgba(212,168,78,.22);background:linear-gradient(140deg,rgba(18,47,73,.96),rgba(7,26,47,.98));padding:20px 21px;border-radius:18px;transition:border-color .18s,transform .18s,box-shadow .18s}
+.roleScopeCard:hover,.roleScopeCard:focus-visible{border-color:var(--work-gold);transform:translateY(-2px);box-shadow:0 16px 35px rgba(0,0,0,.22)}
+.roleScopeCard.selected{border-color:var(--work-gold);box-shadow:inset 0 0 0 1px rgba(212,168,78,.28),0 14px 32px rgba(0,0,0,.17);background:linear-gradient(145deg,#14324c,#0a2036)}
+.roleScopeCardTop{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.roleScopeCardTop>strong{font:800 28px var(--font-title,"Sora",sans-serif);letter-spacing:-.04em;color:var(--work-gold)}
+.roleScopeIcon{display:grid;place-items:center;width:40px;height:40px;border-radius:11px;background:rgba(212,168,78,.12);color:var(--work-gold)}
+.roleScopeCard h2{margin:0 0 4px;font:700 17px var(--font-title,"Sora",sans-serif);color:#fff}
+.roleScopeCard p{margin:0;color:#b4c3d1;font-size:12px;line-height:1.5}
+.portfolioSurface{background:var(--work-paper)!important;border:1px solid var(--work-border)!important;box-shadow:0 17px 46px rgba(0,0,0,.18)!important;color:var(--work-ink)!important;border-radius:20px!important}
+.portfolioSurfaceHeading{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:22px 23px 17px;background:linear-gradient(115deg,#fbf9f4,#f1ece4)}
+.portfolioSurfaceHeading h2{margin:5px 0 3px;color:var(--work-ink);font:750 20px var(--font-title,"Sora",sans-serif)}
+.portfolioSurfaceHeading p{margin:0;color:var(--work-muted);font-size:12px}
+.portfolioResultCount{padding:7px 12px;border-radius:100px;background:#e9debf;color:#755821;font-size:12px;font-weight:750;white-space:nowrap}
+.portfolioSurface .directoryToolbar{background:#f6f2ea;border-top:1px solid var(--work-border);border-bottom:1px solid var(--work-border)}
+.portfolioSurface .searchField,.portfolioSurface .statusSelect{border-color:var(--work-border);background:#fffdf8}
+.portfolioCards{padding:18px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.portfolioProjectCard{min-width:0;border:1px solid #e3dacd;border-radius:15px;background:linear-gradient(145deg,#fffefa,#f6f2ec);box-shadow:0 6px 18px rgba(14,33,57,.045);padding:18px;display:flex;flex-direction:column;gap:15px}
+.portfolioProjectCard:hover{border-color:#c8ac68;box-shadow:0 13px 25px rgba(14,33,57,.08)}
+.portfolioProjectMain{display:flex;align-items:flex-start;gap:13px;min-height:76px}
+.portfolioProjectIcon{display:grid;place-items:center;background:#ece3d0;color:#98701f;border-radius:12px;min-width:44px;height:44px}
+.portfolioProjectMain>div:last-child{min-width:0}
+.portfolioEyebrow{display:block;color:#9a7735;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.09em}
+.portfolioProjectMain h3{margin:4px 0;font:750 16px var(--font-title,"Sora",sans-serif);line-height:1.4}
+.portfolioProjectMain h3 a{color:var(--work-ink);text-decoration:none}
+.portfolioProjectMain h3 a:hover,.portfolioOpen:hover{color:#a47726}
+.portfolioProjectMain p{margin:0;color:var(--work-muted);font-size:12px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.portfolioProjectFacts{display:grid;gap:9px;color:var(--work-muted);font-size:12px}
+.portfolioProjectFacts>span{display:flex;align-items:center;gap:8px}
+.portfolioProjectFacts .uiIcon{color:#a7823d;flex-shrink:0}
+.portfolioProjectCard footer{margin-top:auto;border-top:1px solid #e8e0d5;padding-top:13px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.portfolioOpen{display:inline-flex;align-items:center;gap:5px;text-decoration:none;font-size:12px;font-weight:800;color:#806020}
+.portfolioSurface .premiumPagination{background:#f8f4ec}
+/* Vista interna de proyecto: el trabajo es el centro */
+.projectTasksSurface{border-radius:20px;overflow:hidden;border:1px solid var(--work-border);background:var(--work-paper);box-shadow:0 17px 40px rgba(0,0,0,.16);color:var(--work-ink)}
+.projectTasksHeading{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:25px 25px 20px;background:linear-gradient(130deg,#fffdfa,#ece5d8);border-bottom:1px solid var(--work-border)}
+.projectTasksHeading h2{margin:3px 0 7px;color:var(--work-ink);font:750 23px var(--font-title,"Sora",sans-serif)}
+.projectTasksHeading p{margin:0;max-width:740px;color:var(--work-muted);line-height:1.55;font-size:12px}
+.projectTaskSummary{display:flex;gap:22px;flex-wrap:wrap;padding:13px 24px;background:#eae3d6;border-bottom:1px solid var(--work-border);color:#57667a;font-size:12px}
+.projectTaskSummary strong{color:var(--work-ink);font-size:16px;margin-right:4px}
+.projectTaskTree,.projectTaskChildren{list-style:none;margin:0;padding:0}
+.projectTaskTree{padding:22px;display:grid;gap:16px}
+.projectTaskRoot{min-width:0}
+.projectTaskNode{border:1px solid #e0d7c9;border-radius:13px;background:#fffefb;padding:17px 19px;box-shadow:0 5px 17px rgba(7,26,47,.045)}
+.projectTaskNode.isCompleted{background:#f7f9f3}
+.projectTaskNodeTop{display:flex;align-items:start;gap:12px}
+.taskRelationIcon{flex-shrink:0;width:33px;height:33px;display:grid;place-items:center;border-radius:10px;background:#ece2ca;color:#93732f}
+.projectTaskIdentity{flex:1;min-width:0}
+.projectTaskIdentity h3{font:700 15px var(--font-title,"Sora",sans-serif);margin:3px 0 4px}
+.projectTaskIdentity h3 a{color:var(--work-ink);text-decoration:none}
+.projectTaskIdentity h3 a:hover{text-decoration:underline;text-decoration-color:var(--work-gold)}
+.projectTaskIdentity p{margin:0;color:var(--work-muted);font-size:11px}
+.taskTypeHint{display:block;color:#8b6d34;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.075em;margin-top:3px}
+.projectTaskNodeMeta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:13px 0 0 45px}
+.taskRelationBadge{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:#516274;border:1px solid #e1d8c9;border-radius:100px;padding:4px 9px;background:#f8f5ef}
+.taskRelationBadge .uiIcon{color:#a37d2e}
+.projectTaskDependencies{padding:10px 0 0 45px;display:flex;gap:7px;align-items:center;flex-wrap:wrap;font-size:11px}
+.projectTaskDependencies strong{color:var(--work-muted)}
+.projectTaskDependencies a{color:#775b28;background:#f1e7cc;border:1px solid #e4d6b3;padding:5px 9px;border-radius:7px;text-decoration:none}
+.projectTaskDependencies a:hover{background:#e6d8b5}
+.projectTaskDependencies small{color:#796a52}
+.projectTaskNodeActions{display:flex;gap:15px;flex-wrap:wrap;margin:12px 0 0 45px;padding-top:10px;border-top:1px solid #eae4db}
+.projectTaskNodeActions a{color:#8e6c2a;font-size:11px;font-weight:800;text-decoration:none}
+.projectTaskNodeActions a:hover{text-decoration:underline}
+.projectTaskChildren{margin:10px 0 3px 25px;padding-left:23px;border-left:2px solid #d9c69f;display:grid;gap:9px}
+.projectTaskChild{position:relative}
+.projectTaskChild:before{position:absolute;content:"";height:2px;width:22px;background:#d9c69f;left:-23px;top:29px}
+.projectTaskChild .projectTaskNode{background:#faf8f3}
+.projectTaskChild .projectTaskNode h3{font-size:13px}
+.projectTaskChild .taskRelationIcon{background:#e6e0d6}
+.projectTasksSurface>.workspaceEmpty{margin:18px}
+/* Tarea global y plazos */
+.workScopeTabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 15px;padding:5px;width:fit-content;background:rgba(15,44,68,.93);border:1px solid rgba(212,168,78,.23);border-radius:12px}
+.workScopeTabs a{display:inline-block;padding:9px 15px;color:#b5c2ce;text-decoration:none;font-size:12px;font-weight:700;border-radius:8px}
+.workScopeTabs a.active,.workScopeTabs a:hover{color:#172638;background:#d4a84e}
+.workTableLink{font-size:12px;font-weight:700;text-decoration:none;color:#846422}
+.workDue{display:inline-block;color:#58697b;font-size:11px;white-space:nowrap}
+.workDueOVERDUE{color:#a23736;font-weight:800}
+.workDueTODAY{color:#a46c15;font-weight:800}
+.workDueSOON{color:#8d6930;font-weight:700}
+/* Formulario de tareas: pasos sin select múltiple de teclado */
+.taskFormSurface{max-width:1080px;margin:auto}
+.taskFormContext{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 20px;background:#102d46;border:1px solid rgba(212,168,78,.4);border-radius:14px 14px 0 0;color:#fff}
+.taskFormContext .detailLabel{color:#d4a84e}.taskFormContext strong{font-size:14px}.taskFormContext small{color:#b2c3d1}.taskFormContext p{margin:0;color:#fff;font-size:12px}.taskFormContext a{color:#eac369}
+.taskFriendlyForm{border-radius:0 0 16px 16px!important;border-top:0!important;background:#f7f3eb!important;color:#0c203a!important;padding:25px!important}
+.taskFriendlyForm .fieldGroup{color:#243951}
+.taskFriendlyForm .field{background:#fffdfa;border-color:#d9d1c3;color:#0c203a}
+.taskFriendlyForm .field[aria-invalid="true"]{border-color:#b83848;box-shadow:0 0 0 3px rgba(184,56,72,.12)}
+.taskFieldError{display:block;color:#9f2938;font-size:12px;font-weight:700;line-height:1.45}
+.taskFormError{margin-bottom:18px}
+.taskFriendlyForm .formGrid{margin-bottom:15px}
+.taskFriendlyForm .fieldFull{grid-column:1/-1}
+.taskFormIntro{display:flex;align-items:start;gap:14px;padding:18px 0 13px;border-top:1px solid #e6dece}
+.taskFormIntro:first-of-type{border-top:0;padding-top:0}
+.taskStep{width:34px;height:34px;flex-shrink:0;display:grid;place-items:center;border-radius:10px;background:#e6d7b6;color:#8c6825;font-size:12px;font-weight:900}
+.taskFormIntro h2{margin:0 0 4px;color:#142c44;font:740 17px var(--font-title,"Sora",sans-serif)}
+.taskFormIntro p{margin:0;color:#637084;font-size:12px;line-height:1.6}
+.taskCollaborators{min-width:0;margin:0;border:1px solid #d9d1c3;border-radius:11px;padding:10px 13px;background:#fffdf8}
+.taskCollaborators legend{padding:0 4px;color:#263a4e;font-weight:700;font-size:12px}
+.taskMemberChoices{display:flex;flex-wrap:wrap;gap:8px 16px}
+.taskMemberChoices label{display:flex;align-items:center;gap:7px;color:#30475d;font-size:12px;cursor:pointer}
+.taskMemberChoices input{accent-color:#a77d32;width:15px;height:15px}
+.taskMemberChoices label:has(input:disabled){opacity:.46;cursor:not-allowed}
+.taskFormFooter{display:flex;align-items:center;justify-content:space-between;gap:18px;border-top:1px solid #e3d8c7;padding-top:18px;color:#637084;font-size:12px}
+.taskCreateChooser{max-width:720px;margin:10px auto;color:#0c203a}
+.taskCreateChooser h2{color:#0c203a}
+.taskRelationIntro{display:flex;align-items:flex-start;gap:12px;margin-bottom:15px}
+.taskRelationIntro h2{margin:2px 0;color:#0c203a;font-size:18px}
+.taskRelationIntro p{margin:5px 0 0;color:#617083;font-size:12px}
+.taskHierarchySection,.taskDependencySection{border-left:3px solid #d4a84e!important}
+/* Inicio: prioridad personal y distinción clara entre portafolio y asignaciones */
+.dashboardFocusGrid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(275px,.85fr);gap:14px;margin-bottom:14px}
+.focusTasksPanel,.dashboardResponsibilityPanel{min-width:0;border:1px solid #d9d1c3;border-radius:15px;padding:21px;background:linear-gradient(150deg,#faf7f0,#eee8de);color:#0c203a;box-shadow:0 10px 26px rgba(0,0,0,.12)}
+.focusTasksPanel .panelHeading h2,.dashboardResponsibilityPanel h2{color:#0c203a;font:750 20px var(--font-title,"Sora",sans-serif)}
+.focusTasksPanel .panelHeading a{color:#856225;white-space:nowrap}
+.dashboardPanelDesc{font-size:12px;max-width:600px;color:#607083;line-height:1.55;margin:7px 0 0}
+.dashboardPriorityList{list-style:none;margin:16px 0 0;padding:0}
+.dashboardPriorityList li{display:grid;grid-template-columns:7px minmax(0,1fr) auto;align-items:center;gap:13px;padding:13px 0;border-top:1px solid #dfd7ca}
+.dashboardPriorityDot{width:7px;height:32px;border-radius:20px;background:#a9b4be}
+.dashboardPriorityDot.isOVERDUE{background:#c95f5a}.dashboardPriorityDot.isTODAY{background:#dbad48}.dashboardPriorityDot.isSOON{background:#83a9c7}
+.dashboardTaskTitle{display:block;color:#0c203a;font-size:12px;font-weight:750;text-decoration:none}
+.dashboardTaskTitle:hover{text-decoration:underline}
+.dashboardPriorityList small{display:block;margin-top:5px;color:#64768a;font-size:11px}
+.dashboardPriorityList small a{color:#7a5d25;text-decoration:none}
+.dashboardTaskEnd{display:flex;gap:5px;align-items:flex-end;flex-direction:column}
+.dashboardResponsibilityPanel{background:linear-gradient(155deg,#102f4a,#071a2f);border:1px solid rgba(212,168,78,.26);color:#f6f3ea}
+.dashboardResponsibilityPanel h2{color:#fff;margin:5px 0 8px}
+.dashboardResponsibilityPanel>p{color:#b9c6d3;font-size:12px;line-height:1.55;margin:0 0 18px}
+.dashboardResponsibilityCard{display:grid;grid-template-columns:36px minmax(0,1fr) auto 16px;gap:10px;align-items:center;text-decoration:none;padding:14px 9px;border:1px solid rgba(212,168,78,.26);border-radius:12px;margin-bottom:11px;color:#fff;background:rgba(255,255,255,.035)}
+.dashboardResponsibilityCard:hover{background:rgba(212,168,78,.11)}
+.dashboardResponsibilityIcon{display:grid;place-items:center;width:35px;height:35px;border-radius:10px;background:rgba(212,168,78,.14);color:#d4a84e}
+.dashboardResponsibilityCard strong{display:block;font-size:13px}.dashboardResponsibilityCard small{color:#b0c0cf;font-size:11px}.dashboardResponsibilityCard b{font:800 23px var(--font-title,"Sora",sans-serif);color:#e5ba66}
+.dashboardSecondaryLink{display:flex;justify-content:center;align-items:center;gap:5px;color:#d4a84e;font-size:11px;font-weight:750;text-decoration:none;margin-top:15px}
+.dashboardStatusFacts{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:22px 0 15px}
+.dashboardStatusFacts>div{border:1px solid rgba(212,168,78,.17);border-radius:10px;padding:12px;background:rgba(255,255,255,.035);display:grid;gap:3px}
+.dashboardStatusFacts strong{font:750 26px var(--font-title,"Sora",sans-serif);color:#f1c86a}
+.dashboardStatusFacts span{color:#b1c0cc;font-size:11px}
+/* Consistencia de superficies Premium v2 en módulos existentes */
+.directorySurface,.tableCard{border-radius:16px}
+.premiumTable thead{background:#efe9dd}
+.premiumTable th{color:#44566a}
+.contextAction:hover{filter:brightness(1.05)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #d4a84e;outline-offset:2px}
+@media(max-width:1100px){.dashboardFocusGrid{grid-template-columns:1fr}.portfolioCards{grid-template-columns:1fr 1fr}}
+@media(max-width:850px){.roleScopeGrid{gap:9px}.roleScopeCard{padding:15px}.roleScopeCard h2{font-size:14px}.portfolioCards{grid-template-columns:1fr}}
+@media(max-width:650px){.roleScopeGrid{grid-template-columns:1fr}.roleScopeCardTop{margin-bottom:5px}.roleScopeCard{padding:13px}.roleScopeCard h2{font-size:14px}.roleScopeCard p{font-size:11px}.portfolioSurfaceHeading,.projectTasksHeading{align-items:start;flex-direction:column;padding:18px}.portfolioCards{padding:11px}.portfolioProjectCard{padding:14px}.projectTaskTree{padding:12px}.projectTaskNode{padding:14px}.projectTaskNodeTop{flex-wrap:wrap}.projectTaskNodeTop>.statusBadge{margin-left:44px}.projectTaskNodeMeta,.projectTaskDependencies,.projectTaskNodeActions{padding-left:0;margin-left:0}.projectTaskChildren{margin-left:11px;padding-left:13px}.projectTaskChild:before{left:-13px;width:12px}.dashboardPriorityList li{grid-template-columns:6px 1fr;gap:8px}.dashboardTaskEnd{grid-column:2;align-items:flex-start;flex-direction:row;justify-self:start}.taskFriendlyForm{padding:16px!important}.taskFormFooter{align-items:stretch;flex-direction:column}.taskFormFooter .btn{width:100%}.dashboardStatusFacts{gap:7px}}

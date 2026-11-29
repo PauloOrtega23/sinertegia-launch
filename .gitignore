@@ -30,8 +30,12 @@ local.properties
 
 # Resultados de pruebas
 coverage/
+apps/web/test-artifacts/
 
 # Archivos de despliegue generados
 .vercel/
 
 !.env.docker.example
+
+# Datos locales de la API
+/apps/api/.data/
